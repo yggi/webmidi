@@ -106,6 +106,18 @@ export interface Setup {
    * (`@yggi/webmidi/panels`); one this names that the library lacks is shown as missing, its crossings kept.
    */
   readonly panels?: readonly string[];
+  /**
+   * The bridges this setup offers, by name, in order (decision 013): each a column of the matrix (`bridgeOutKey`), whose
+   * messages go to a callback the frontend gives in place of a port (`bridgePort`), and which the frontend's session
+   * carries to another player. No port, no profile, no clock: not an entry of `outputs`.
+   */
+  readonly bridgesOut?: readonly string[];
+  /**
+   * The bridges this setup takes, by the name they were offered under, in order (decision 013): each a row of the
+   * matrix (`bridgeInKey`), whose messages the frontend hands in, routed like an input's. Kept by name, as a port is
+   * (decision 006), so the setup finds a bridge again when it is offered in another session.
+   */
+  readonly bridgesIn?: readonly string[];
 }
 
 /** Everything kept: the device profiles, the setups (at least one) and which is in use. */
@@ -221,7 +233,7 @@ function readSetup(v: unknown): Setup | null {
           c,
           Object.fromEntries(
             Object.entries(routes(r)).flatMap(([row, crossings]) => {
-              const kept = Object.fromEntries(Object.entries(crossings).flatMap(([k, n]) => (gone.has(k) ? [] : [[renamed(k), n] as const])));
+              const kept = Object.fromEntries(Object.entries(crossings).flatMap(([k, n]) => (gone.has(k) || loops(row, k) ? [] : [[renamed(k), n] as const])));
               return Object.keys(kept).length ? [[row, kept] as const] : [];
             }),
           ),
@@ -239,7 +251,18 @@ function readSetup(v: unknown): Setup | null {
     ...(Array.isArray(v.panels) && v.panels.some((id) => typeof id === 'string' && id)
       ? { panels: [...new Set(v.panels.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 64))] }
       : {}),
+    ...bridgesRead('bridgesOut', v.bridgesOut),
+    ...bridgesRead('bridgesIn', v.bridgesIn),
   };
+}
+
+/** A bridge's name as kept: trimmed, 1 to `MAX_BRIDGE_NAME` characters, else none. */
+const bridgeName = (v: unknown): string | null => (typeof v === 'string' && v.trim() && v.trim().length <= MAX_BRIDGE_NAME ? v.trim() : null);
+
+/** A setup's bridges of one side, kept: names, each once, junk dropped; the field left out when none is left. */
+function bridgesRead(field: 'bridgesOut' | 'bridgesIn', v: unknown): { bridgesOut?: string[] } | { bridgesIn?: string[] } {
+  const names = Array.isArray(v) ? [...new Set(v.map(bridgeName).filter((n): n is string => n !== null))] : [];
+  return names.length ? { [field]: names } : {};
 }
 
 /** A choice of what an input plays, kept: one of the three forms, else nothing. */
@@ -251,13 +274,13 @@ function playsChoice(v: unknown): PlaysChoice | null {
 
 /**
  * What each input plays, kept by input row (`in:…`), and what each panel plays, by its row (`panel:…`, decision 007's
- * amendment), junk dropped; built by fromEntries, so `__proto__` is a key. A reader from before panels played drops the
+ * amendment), and each bridge taken, by its row (`bridge-in:…`, decision 013), junk dropped; built by fromEntries, so `__proto__` is a key. A reader from before panels played drops the
  * panel rows and keeps the rest, which is why the file's version stays 2.
  */
 const playsRead = (v: Record<string, unknown>): Record<string, PlaysChoice> =>
   Object.fromEntries(
     Object.entries(v).flatMap(([row, c]) => {
-      const choice = row.startsWith('in:') || isPanelKey(row) ? playsChoice(c) : null;
+      const choice = row.startsWith('in:') || isPanelKey(row) || isBridgeInKey(row) ? playsChoice(c) : null;
       return choice ? [[row, choice] as const] : [];
     }),
   );
@@ -422,8 +445,13 @@ export function withProfile(book: SetupBook, name: string, change: Partial<Devic
   return { ...book, devices: { ...book.devices, [name]: kept } };
 }
 
-/** A crossing of the setup in use set (a channel 1–16, a set of them, or `AS_PLAYED`: `crossingFrom`'s one spelling), or cleared (undefined, no channel in range). */
+/**
+ * A crossing of the setup in use set (a channel 1–16, a set of them, or `AS_PLAYED`: `crossingFrom`'s one spelling), or
+ * cleared (undefined, no channel in range). A bridge taken never crosses a bridge offered (`loops`, decision 013): the
+ * book as it is.
+ */
 export function withCrossing(book: SetupBook, context: string, row: string, output: string, value: Crossing | undefined): SetupBook {
+  if (loops(row, output) && crossingFrom(value) !== undefined) return book;
   return withActive(book, (s) => {
     const r = own(s.routes, context) ?? {};
     const { [output]: _old, ...rest } = own(r, row) ?? {};
@@ -527,6 +555,59 @@ export function withPanelActive(book: SetupBook, id: string, on: boolean): Setup
     const left = panelsOf(s).filter((p) => p !== id);
     const { [key]: _plays, ...plays } = s.plays;
     return { ...rest, ...(left.length ? { panels: left } : {}), plays, routes };
+  });
+}
+
+/** The longest name a bridge is kept under (decision 013): a longer one is no bridge's. */
+export const MAX_BRIDGE_NAME = 64;
+
+/** A bridge's side: `'out'`, offered by this setup, a column; `'in'`, taken from another player, a row. */
+export type BridgeSide = 'in' | 'out';
+
+/** The row of a bridge taken, by the name it was offered under (decision 013): routed like an input's. */
+export const bridgeInKey = (name: string): string => `bridge-in:${name}`;
+/** The column of a bridge offered, by its name (decision 013): rows cross it as they cross an output. */
+export const bridgeOutKey = (name: string): string => `bridge-out:${name}`;
+/** Whether a row is a bridge taken. */
+export const isBridgeInKey = (key: string): boolean => key.startsWith('bridge-in:');
+/** Whether a column is a bridge offered. */
+export const isBridgeOutKey = (key: string): boolean => key.startsWith('bridge-out:');
+/** A bridge's name from its row's or its column's key, or null: the key is no bridge's. */
+export const bridgeOf = (key: string): string | null => (isBridgeInKey(key) ? key.slice('bridge-in:'.length) : isBridgeOutKey(key) ? key.slice('bridge-out:'.length) : null);
+
+/**
+ * Whether a crossing would feed one player's bridge back to another (decision 013): a bridge taken (`bridge-in:`) never
+ * crosses a bridge offered (`bridge-out:`), since A → B → A would loop. `withCrossing` refuses it, `readBook` and
+ * `importSetup` drop it, and `forwardsOf` sends none.
+ */
+export const loops = (row: string, output: string): boolean => isBridgeInKey(row) && isBridgeOutKey(output);
+
+/** The bridges a setup offers (`'out'`) or takes (`'in'`), by name, in order. */
+export const bridgesOf = (setup: Setup, side: BridgeSide): readonly string[] => (side === 'out' ? setup.bridgesOut : setup.bridgesIn) ?? [];
+
+/**
+ * A bridge offered (`'out'`) or taken (`'in'`) by the setup in use, last, by its name (trimmed; empty or longer than
+ * `MAX_BRIDGE_NAME`: the book as it is), or given up with its crossings in every context: an offer's column in every
+ * row, a bridge taken its row and its Plays choice. The book as it is when it already is so. The notes held through a
+ * bridge taken are the frontend's to release when it goes (`BridgeNotes.gone`).
+ */
+export function withBridge(book: SetupBook, side: BridgeSide, name: string, on: boolean): SetupBook {
+  const kept = bridgeName(name);
+  if (kept === null) return book;
+  const field = side === 'out' ? 'bridgesOut' : 'bridgesIn';
+  return withActive(book, (s) => {
+    const now = bridgesOf(s, side);
+    if (now.includes(kept) === on) return s;
+    const { [field]: _old, ...rest } = s;
+    if (on) return { ...rest, [field]: [...now, kept] };
+    const left = now.filter((n) => n !== kept);
+    const key = side === 'out' ? bridgeOutKey(kept) : bridgeInKey(kept);
+    const routes =
+      side === 'out'
+        ? stripped(s.routes, key)
+        : Object.fromEntries(Object.entries(s.routes).map(([c, r]) => [c, Object.fromEntries(Object.entries(r).filter(([row]) => row !== key))]));
+    const { [key]: _plays, ...plays } = s.plays;
+    return { ...rest, ...(left.length ? { [field]: left } : {}), plays, routes };
   });
 }
 

@@ -18,6 +18,7 @@ export * from './clock-out';
 export * from './sysex';
 export * from './setups';
 export * from './forward';
+export * from './bridges';
 export * from './plays';
 export * from './input-kinds';
 export * from './setup-ports';
