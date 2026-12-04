@@ -62,6 +62,12 @@ export interface Control {
   readonly value?: number;
   readonly cell?: Cell;
   readonly bind?: readonly Binding[];
+  /**
+   * The source that drives it, by name (decision 014): a value the frontend gives (`PanelRuntime.drive`), in place of a
+   * hand, moves it through its bindings as a touch does. A name, not webmidi's vocabulary: a source the frontend doesn't
+   * offer leaves the control still, and is said. A `button`, a `switch`, a `knob` or a `fader` can be driven.
+   */
+  readonly drive?: string;
   /** A `keyboard`'s lowest and highest note (48 and 72 by default), a `pads`' notes in order; their channel is the group's. */
   readonly low?: number;
   readonly high?: number;
@@ -182,6 +188,7 @@ function control(v: Record<string, unknown>): Control {
     value: typeof v.value === 'number' && v.value >= 0 && v.value <= 1 ? v.value : undefined,
     cell: cell(v.cell),
     bind: bind.length ? bind : undefined,
+    drive: name(v.drive),
     low: isInt(v.low, 0, 127) ? v.low : undefined,
     high: isInt(v.high, 0, 127) ? v.high : undefined,
     notes: notes.length ? notes : undefined,

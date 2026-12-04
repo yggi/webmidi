@@ -48,6 +48,8 @@ export interface ControlInstance {
   /** 0–15: what a `keyboard`'s and a `pads`' notes go out on. */
   readonly channel: number;
   readonly bindings: readonly BoundMessage[];
+  /** The source that drives it (decision 014), where the frontend offers it; one it doesn't is left out, and said. */
+  readonly drive?: string;
   readonly cell?: Cell;
   /** A `keyboard`'s and a `pads`' notes, in order. */
   readonly notes: readonly number[];
@@ -83,10 +85,18 @@ export const MAX_NUMBER: Readonly<Record<BindingKind, number | null>> = { cc: 12
 /** The largest value a kind carries. */
 export const MAX_VALUE: Readonly<Record<BindingKind, number>> = { cc: 127, cc14: 16383, note: 127, program: 127, bend: 16383, pressure: 127, nrpn: 16383, rpn: 16383 };
 
+/** The controls a source can drive (decision 014): those with one value, which their bindings carry. */
+export const DRIVABLE: readonly ControlType[] = ['button', 'switch', 'knob', 'fader'];
+
 const DEFAULT_KEYS = { low: 48, high: 72 };
 const DEFAULT_PADS: readonly number[] = [36, 38, 42, 46];
 
-export function instantiate(panel: Panel): PanelInstance {
+/**
+ * A panel instantiated. With `sources` (the names of the values the frontend drives, decision 014), a control driven
+ * by a source not among them, or one that can't be driven (not `DRIVABLE`), keeps its `drive` out and is said in
+ * `errors`; without them (an editor that drives nothing), a control's `drive` is kept as written, and nothing is said.
+ */
+export function instantiate(panel: Panel, sources?: readonly string[]): PanelInstance {
   const errors: string[] = [];
   const controls: ControlInstance[] = [];
   const keys = new Set<string>();
@@ -149,9 +159,17 @@ export function instantiate(panel: Panel): PanelInstance {
     return { kind: b.kind, channel: channelOf(b.channel, scope, channel, where), number, lo: end(b.range?.[0], 0), hi: end(b.range?.[1], top), axis: b.axis ?? 'x' };
   };
 
+  /** A control's source, or undefined, said: one the frontend doesn't offer, or a control that can't be driven. */
+  const driveOf = (c: Control, key: string): string | undefined => {
+    if (!DRIVABLE.includes(c.type)) return (errors.push(`${key}: a ${c.type} can’t be driven by “${c.drive}”; it stays where it is.`), undefined);
+    if (sources && !sources.includes(c.drive!)) return (errors.push(`${key}: nothing here drives “${c.drive}”; it stays where it is.`), undefined);
+    return c.drive;
+  };
+
   const control = (c: Control, scope: Scope, channel: number, key: string, source: NodePath): ControlInstance => {
     const low = c.low ?? DEFAULT_KEYS.low;
     const high = Math.max(low, c.high ?? DEFAULT_KEYS.high);
+    const drive = c.drive === undefined ? undefined : driveOf(c, key);
     const notes = c.type === 'keyboard' ? Array.from({ length: high - low + 1 }, (_, i) => low + i) : c.type === 'pads' ? (c.notes ?? DEFAULT_PADS) : [];
     const instance: ControlInstance = {
       kind: 'control',
@@ -162,6 +180,7 @@ export function instantiate(panel: Panel): PanelInstance {
       value: c.value ?? 0,
       channel,
       bindings: (c.bind ?? []).flatMap((b) => bound(b, scope, channel, key) ?? []),
+      ...(drive !== undefined ? { drive } : {}),
       ...(c.cell ? { cell: c.cell } : {}),
       notes,
     };

@@ -44,6 +44,12 @@ export interface Control {
     readonly value?: number;
     readonly cell?: Cell;
     readonly bind?: readonly Binding[];
+    /**
+     * The source that drives it, by name (decision 014): a value the frontend gives (`PanelRuntime.drive`), in place of a
+     * hand, moves it through its bindings as a touch does. A name, not webmidi's vocabulary: a source the frontend doesn't
+     * offer leaves the control still, and is said. A `button`, a `switch`, a `knob` or a `fader` can be driven.
+     */
+    readonly drive?: string;
     /** A `keyboard`'s lowest and highest note (48 and 72 by default), a `pads`' notes in order; their channel is the group's. */
     readonly low?: number;
     readonly high?: number;
