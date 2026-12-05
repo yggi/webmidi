@@ -10,6 +10,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/), as cells' (lifted from 
 
 Entries not yet released are in [`changes/`](changes/), one file each; a release gathers them here (`npm run changelog -- gather`).
 
+## v0.15.0 — 2026-12-05
+
+More of a panel drawn as its device (decision 015, amended with yggi/cell-universe's remote controls): tabs at the left, a control with nothing to send drawn idle, a row of tabs wrapping within its group, a tab in its group's tint, and a control's `legend`. Every field is optional and the panel file stays version 1; a panel without them draws as before, but for one thing a frontend sees: a control with no binding, no note and no `drive` (not a `label`) is now drawn dimmed and inert in `PanelView`, where it was drawn as any (it sent nothing before either). Nothing on the wire changes. Additive, so a minor version.
+
+### Added
+- **Tabs at the left** (decision 015): a group's `tabs` may be `'left'`, the tabs in a column beside what they show (`aria-orientation="vertical"`), each an equal share of its height, as a device's group buttons stand beside its pads. `true` is as before. Nothing on the wire changes.
+- **A control with nothing to send is idle** (decision 015): in `PanelView` (not an editor's), a control other than a `label` with no binding, no note and no `drive` is drawn at half strength (class `idle`, `aria-disabled`) and its widget is inert, so a panel can draw a device's buttons that MIDI doesn't reach where they stand. Such a control sent nothing before either; nothing on the wire changes.
+- **A row of tabs wraps where its group stands** (decision 015): a tabbed group fills the row it is in (never narrower than the tab showing), and its tabs wrap at that width rather than widening the group to hold all of them in one line. Nothing on the wire changes.
+- **A control's legend** (decision 015): `legend`, text printed small at the top of a control's widget (it takes no room, so a row stays in line), a device's second function (`Tap` over Tempo). Not yet in the editor's sheet.
+- **A tab takes its group's tint** (decision 015): underlined in it, filled with it when chosen, as a device's track buttons. Nothing on the wire changes.
+
 ## v0.14.0 — 2026-12-05
 
 A panel drawn as its device (yggi/webmidi#95, decision 015, proposed): a control's size and tint, a pads control's columns and labels, a group's tabs and tint, and two tokens for corners and key width. Every field is optional, so a panel without them reads and draws as before, and the panel file stays version 1. Nothing on the wire changes. Additive, so a minor version.
