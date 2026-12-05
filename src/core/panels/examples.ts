@@ -82,3 +82,41 @@ export const EXAMPLE_PLAY: Panel = {
     },
   ],
 };
+
+/**
+ * A guide (decision 014): the band's energy as one controller, a fader driven by the source `energy` (0 … 1 in Jambot)
+ * and bound to CC 74, brightness, which most synths map to the filter's cutoff, so the band's intensity opens the filter
+ * on any device the row is crossed to. The frontend glides the value over the bar, so nothing jumps.
+ */
+export const EXAMPLE_ENERGY: Panel = {
+  id: 'energy',
+  name: 'Energy guide',
+  children: [{ type: 'fader', id: 'energy', label: 'Energy', drive: 'energy', bind: [{ kind: 'cc', number: 74 }] }],
+};
+
+/**
+ * The section cue's table (decision 014): the program each kind of section sends, by the kind's index (Jambot's twelve,
+ * `SECTION_TYPES`): the chain's six on programs 0 … 5, the six a song form adds on 8 … 13, a groovebox's second bank.
+ */
+export const SECTION_PROGRAMS: readonly number[] = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
+
+/**
+ * A guide (decision 014): the next section's kind as a program change, through a table. A group repeated over `kind`
+ * 0 … 11 holds one cue for each, a button driven by the source `section` (the kind's index in Jambot) `at` its kind and
+ * bound to `program`; each instance's override sets the program its kind sends (`cue.bind[0].range[1]`), so the table
+ * is data, edited per kind. The frontend drives it one bar before each section starts, since a groovebox queues a
+ * pattern change to the end of the pattern playing.
+ */
+export const EXAMPLE_SECTION: Panel = {
+  id: 'section',
+  name: 'Section cue',
+  children: [
+    {
+      group: 'kinds',
+      label: '{kind}',
+      repeat: { name: 'kind', from: 0, to: SECTION_PROGRAMS.length - 1 },
+      overrides: Object.fromEntries(SECTION_PROGRAMS.map((program, kind) => [String(kind), { fields: { 'cue.bind[0].range[1]': program } }])),
+      children: [{ type: 'button', id: 'cue', label: 'Cue', drive: 'section', at: 'kind', bind: [{ kind: 'program', range: [0, 'kind'] }] }],
+    },
+  ],
+};

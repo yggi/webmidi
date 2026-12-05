@@ -30,7 +30,7 @@ export type NameMap = (name: string, bound: ReadonlySet<string>) => string;
 
 /**
  * A node with every name its expressions read replaced by `to`'s answer (the name itself leaves it as it was): a
- * control's label, binding numbers, ranges and channels; a group's label, overrides' labels, channel, `with` values and
+ * control's label, cue value (`at`), binding numbers, ranges and channels; a group's label, overrides' labels and numbers, channel, `with` values and
  * children read the scope the group stands in and its own repeat's name, its repeat's bounds the scope alone. `bound`
  * is what the groups around the node repeat over. A group that uses a template has no children of its own here.
  */
@@ -40,6 +40,7 @@ export function mapNames(node: PanelNode, to: NameMap, bound: ReadonlySet<string
     return {
       ...node,
       ...(node.label !== undefined ? { label: text(node.label, bound, true) as string } : {}),
+      ...(node.at !== undefined ? { at: text(node.at, bound) } : {}),
       ...(node.bind
         ? {
             bind: node.bind.map((b) => ({
@@ -59,7 +60,18 @@ export function mapNames(node: PanelNode, to: NameMap, bound: ReadonlySet<string
     ...(node.repeat ? { repeat: { ...node.repeat, from: text(node.repeat.from, bound), to: text(node.repeat.to, bound) } } : {}),
     ...(node.channel !== undefined ? { channel: text(node.channel, inner) } : {}),
     ...(node.overrides
-      ? { overrides: Object.fromEntries(Object.entries(node.overrides).map(([k, o]) => [k, o.label === undefined ? o : { ...o, label: text(o.label, inner, true) as string }])) }
+      ? {
+          overrides: Object.fromEntries(
+            Object.entries(node.overrides).map(([k, o]) => [
+              k,
+              {
+                ...o,
+                ...(o.label !== undefined ? { label: text(o.label, inner, true) as string } : {}),
+                ...(o.fields ? { fields: Object.fromEntries(Object.entries(o.fields).map(([path, v]) => [path, text(v, inner)])) } : {}),
+              },
+            ]),
+          ),
+        }
       : {}),
     ...(node.with ? { with: Object.fromEntries(Object.entries(node.with).map(([k, v]) => [k, text(v, inner)])) } : {}),
     ...(node.use === undefined && node.children ? { children: node.children.map((c) => mapNames(c, to, inner)) } : {}),

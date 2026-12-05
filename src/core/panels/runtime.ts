@@ -7,6 +7,9 @@
  * - A binding sends only when the number on the wire changes: a slow drag across one step sends once.
  * - What is received is not sent back, and a control being held is not moved by what arrives.
  * - A note bound to a control is on while the control's value is above 0; `silence` releases everything sounding.
+ * - A control may be driven by a source the frontend offers (decision 014, `drive`): moved as a touch moves it, its
+ *   messages carrying the time the frontend gave, at most one per binding per `interval`, and never while held. A
+ *   driven control with `at` is a cue: on at that value of the source, sending each binding at its 1 as it arrives.
  */
 import { controlChange14, parameterMessages, ParameterReader, readChannelMessage, writeChannelMessage } from '../messages';
 import { instantiate, type BoundMessage, type ControlInstance, type PanelInstance } from './instantiate';
@@ -29,6 +32,38 @@ interface Bound {
 
 const unit = (v: number): number => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 
+/**
+ * A value the frontend can drive (decision 014): its name, as a panel file names it, and its range, the value at a
+ * control's 0 and at its 1 (a range may run downward). Jambot's: `energy` 0 … 1, `section` the next section's kind by
+ * index; they are the frontend's, not webmidi's vocabulary.
+ */
+export interface DriveSource {
+  readonly name: string;
+  readonly range: readonly [number, number];
+}
+
+/** What a runtime is told of the frontend's drives: the sources it offers, and the rate bound's interval. */
+export interface DriveOptions {
+  readonly sources?: readonly DriveSource[];
+  /**
+   * The least time between two driven messages of one binding, in the units of the times `drive` is given (seconds,
+   * as `OutNote.time`): Jambot's step. Not given (or not a number 0 or more), `DRIVE_INTERVAL`; 0 bounds nothing.
+   */
+  readonly interval?: number;
+}
+
+/** The rate bound's interval when a frontend gives none (decision 014): a sixteenth at 120 bpm, 0.125 s. */
+export const DRIVE_INTERVAL = 0.125;
+
+/** How much earlier than a whole interval a drive may come and still count as one interval on (a step's time summed in floating point). */
+const SLACK = 1e-6;
+
+/** A message a drive sends, with the time the frontend gave it: it is sent stamped, as the frontend's notes are. */
+export interface TimedMessage {
+  readonly data: number[];
+  readonly time: number;
+}
+
 export class PanelRuntime {
   /** The panel as it was given: a rack keeps a runtime while this is the same. */
   readonly source: Panel;
@@ -44,6 +79,11 @@ export class PanelRuntime {
   /** A keyboard's and a pads' notes sounding, as `key:note`. */
   private readonly struck = new Set<string>();
   private readonly watchers = new Set<() => void>();
+  /** By source name: its range, and the controls it drives. */
+  private readonly sources = new Map<string, { readonly range: readonly [number, number]; readonly controls: ControlInstance[] }>();
+  /** By binding: when a drive last sent it. */
+  private readonly drivenAt = new Map<string, number>();
+  private readonly interval: number;
 
   /**
    * Told whenever a control's value changes, by a touch or by what was received: a view that draws a runtime it
@@ -57,10 +97,21 @@ export class PanelRuntime {
     for (const w of [...this.watchers]) w();
   }
 
-  constructor(panel: Panel) {
+  /**
+   * A panel to play. `options.sources` are the values the frontend drives (decision 014); a source whose name is used
+   * twice keeps its first, and one whose range is not two different finite numbers is no source. Without sources, a
+   * driven control is drawn and touched as any.
+   */
+  constructor(panel: Panel, options: DriveOptions = {}) {
     this.source = panel;
-    this.panel = instantiate(panel);
+    const offered = (options.sources ?? []).filter(
+      (s, i, all) => Number.isFinite(s.range[0]) && Number.isFinite(s.range[1]) && s.range[0] !== s.range[1] && all.findIndex((t) => t.name === s.name) === i,
+    );
+    this.interval = options.interval !== undefined && Number.isFinite(options.interval) && options.interval >= 0 ? options.interval : DRIVE_INTERVAL;
+    for (const s of offered) this.sources.set(s.name, { range: [s.range[0], s.range[1]], controls: [] });
+    this.panel = instantiate(panel, options.sources && offered.map((s) => s.name));
     for (const control of this.panel.controls) {
+      if (control.drive !== undefined) this.sources.get(control.drive)?.controls.push(control);
       this.byKey.set(control.key, control);
       this.values.set(control.key, { x: control.value, y: control.value });
       control.bindings.forEach((binding, i) => {
@@ -182,6 +233,49 @@ export class PanelRuntime {
     }
     if (moved.size) this.tell();
     return [...moved];
+  }
+
+  /**
+   * A source's value given (decision 014): every control it drives moved to it, through its bindings, as a touch moves
+   * a control, each message carrying `time` (the frontend sends it stamped, ahead, as its notes). A binding sends only
+   * when its number on the wire changes, and at most once per interval (`DriveOptions.interval`): a drive sooner moves
+   * the control and sends nothing for that binding, and the next one past the interval sends where the control is then.
+   * A control being held is not moved, and takes the next drive once it is let go. A cue (`at`) is on while the
+   * value, rounded, is its own and off elsewhere, in the source's own units: arriving, it sends each binding at its 1
+   * (a note's on), whatever it sent before; leaving, it sends only a note's off. A source not offered, or a value or
+   * a time that is no number, moves nothing.
+   */
+  drive(source: string, value: number, time: number): TimedMessage[] {
+    const driven = this.sources.get(source);
+    if (!driven || !Number.isFinite(value) || !Number.isFinite(time)) return [];
+    const [lo, hi] = driven.range;
+    const x = unit((value - lo) / (hi - lo));
+    const out: TimedMessage[] = [];
+    let moved = false;
+    for (const control of driven.controls) {
+      if (this.held.has(control.key)) continue;
+      const was = this.value(control.key);
+      // (a cue is on while the source, rounded, is at its value: arriving or leaving, what it sent before is forgotten, since another cue has had the wire)
+      const cue = control.at !== undefined;
+      const to = cue ? (Math.round(value) === control.at ? 1 : 0) : x;
+      const turned = cue && to !== was.x;
+      if (was.x !== to) (this.values.set(control.key, { ...was, x: to }), (moved = true));
+      control.bindings.forEach((binding, i) => {
+        const id = `${control.key}#${i}`;
+        if (cue && binding.kind !== 'note') {
+          if (turned) this.wire.delete(id);
+          if (to === 0) return;
+        }
+        const last = this.drivenAt.get(id);
+        if (last !== undefined && time >= last && time - last < this.interval - SLACK) return;
+        const sent = this.send(binding, id, to);
+        if (!sent.length) return;
+        this.drivenAt.set(id, time);
+        for (const data of sent) out.push({ data, time });
+      });
+    }
+    if (moved) this.tell();
+    return out;
   }
 
   /** A key of a `keyboard` or a pad of a `pads` struck: its note-on, once until it is released; nothing for a note it hasn't. */

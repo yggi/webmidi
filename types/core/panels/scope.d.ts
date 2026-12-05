@@ -17,7 +17,7 @@ export declare function renameIn(source: string, braced: boolean, to: (name: str
 export type NameMap = (name: string, bound: ReadonlySet<string>) => string;
 /**
  * A node with every name its expressions read replaced by `to`'s answer (the name itself leaves it as it was): a
- * control's label, binding numbers, ranges and channels; a group's label, overrides' labels, channel, `with` values and
+ * control's label, cue value (`at`), binding numbers, ranges and channels; a group's label, overrides' labels and numbers, channel, `with` values and
  * children read the scope the group stands in and its own repeat's name, its repeat's bounds the scope alone. `bound`
  * is what the groups around the node repeat over. A group that uses a template has no children of its own here.
  */

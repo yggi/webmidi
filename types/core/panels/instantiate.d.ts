@@ -25,6 +25,10 @@ export interface ControlInstance {
     /** 0–15: what a `keyboard`'s and a `pads`' notes go out on. */
     readonly channel: number;
     readonly bindings: readonly BoundMessage[];
+    /** The source that drives it (decision 014), where the frontend offers it; one it doesn't is left out, and said. */
+    readonly drive?: string;
+    /** With `drive`, the source's value it is a cue for (decision 014): on there, off elsewhere. */
+    readonly at?: number;
     readonly cell?: Cell;
     /** A `keyboard`'s and a `pads`' notes, in order. */
     readonly notes: readonly number[];
@@ -55,4 +59,6 @@ export interface PanelInstance {
 export declare const MAX_NUMBER: Readonly<Record<BindingKind, number | null>>;
 /** The largest value a kind carries. */
 export declare const MAX_VALUE: Readonly<Record<BindingKind, number>>;
-export declare function instantiate(panel: Panel): PanelInstance;
+/** The controls a source can drive (decision 014): those with one value, which their bindings carry. */
+export declare const DRIVABLE: readonly ControlType[];
+export declare function instantiate(panel: Panel, sources?: readonly string[]): PanelInstance;
