@@ -14,6 +14,11 @@
    * or another panel's row crossed on or off. Panels not active are chips beside the devices, and a panel's head calls
    * `onpanel`.
    *
+   * Bridges (decision 013), where the frontend gives them (`bridges`): each bridge the setup offers is a column like an
+   * output's, crossed by any row but a bridge taken (that would loop); each bridge it takes is a row like an input's,
+   * said "not offered now" while no one offers it; a bridge offered by another player and not taken is a chip that
+   * takes it, and "Offer an output…" names a new one. A bridge's × gives it up, with its routes.
+   *
    * The matrix holds the patch and nothing of a device's settings: an output's head opens its details in a dialog
    * (`DeviceDialog`: its port, its profile, each drum's note where a kit is routed to it, its channels), unless the
    * frontend takes the head itself (`onselect`). A kit's members are therefore not rows here. It takes the book and
@@ -70,6 +75,14 @@ interface Props {
     }[];
     /** A panel's head pressed, by its id: the frontend shows it to play. */
     onpanel?: (id: string) => void;
+    /**
+     * Bridges here (decision 013): the bridges other players offer now, by name (`offered`), and whether a bridge taken
+     * has a Plays choice under `heardBy` (`plays`; none by default). None: no bridges here, and none drawn.
+     */
+    bridges?: {
+        readonly offered: readonly string[];
+        readonly plays?: boolean;
+    } | null;
     onchange: (book: SetupBook) => void;
     /**
      * An output's head pressed, by key: the frontend shows its details itself (and may mark it with `selected`). Left

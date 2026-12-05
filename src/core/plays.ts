@@ -3,7 +3,7 @@
 // know: a choice keeps its row and its role, so a setup moves between pieces and frontends.
 
 import type { PortOption } from './port';
-import { activeSetup, ANY_INPUT, inputRow, isPanelKey, panelKey, type PlaysChoice, type Setup, type SetupBook } from './setups';
+import { activeSetup, ANY_INPUT, bridgeOf, bridgesOf, inputRow, isBridgeInKey, isPanelKey, panelKey, type PlaysChoice, type Setup, type SetupBook } from './setups';
 
 /** A row an input can play, as the frontend has it: its id and, where it has one, its role (`'lead'`, `'drums'`). */
 export interface PlayableRow {
@@ -16,13 +16,13 @@ const rowOf = (input: PortOption | string): string => (typeof input === 'string'
 
 /**
  * The choice that holds for an input in a setup: its own, else every input's (`ANY_INPUT`), else not heard. A panel's
- * row (`panelKey(id)`, yggi/webmidi#71) is the same but for the middle: its own, else not heard, since what every
- * input plays is not a panel's to follow.
+ * row (`panelKey(id)`, yggi/webmidi#71) and a bridge taken (`bridgeInKey(name)`, decision 013) are the same but for the
+ * middle: their own, else not heard, since what every input plays is not theirs to follow.
  */
 export function choiceOf(setup: Setup, input: PortOption | string): PlaysChoice {
   const row = rowOf(input);
   if (Object.hasOwn(setup.plays, row)) return setup.plays[row]!;
-  if (isPanelKey(row)) return 'none';
+  if (isPanelKey(row) || isBridgeInKey(row)) return 'none';
   return Object.hasOwn(setup.plays, ANY_INPUT) ? setup.plays[ANY_INPUT]! : 'none';
 }
 
@@ -34,7 +34,11 @@ export const isHeard = (setup: Setup, input: PortOption | string): boolean => ch
  * its role), `'default'` (chosen so, or its row and role both missing here), or null: not heard.
  */
 export function playsOf(book: SetupBook, input: PortOption | string, rows: readonly PlayableRow[]): string | 'default' | null {
-  const choice = choiceOf(activeSetup(book), input);
+  const setup = activeSetup(book);
+  const row = rowOf(input);
+  // (a bridge the setup doesn't take plays nothing, whatever a file kept for it: decision 013)
+  if (isBridgeInKey(row) && !bridgesOf(setup, 'in').includes(bridgeOf(row)!)) return null;
+  const choice = choiceOf(setup, input);
   if (choice === 'none') return null;
   if (choice === 'default') return 'default';
   if (rows.some((r) => r.id === choice.row)) return choice.row;

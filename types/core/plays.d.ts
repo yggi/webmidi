@@ -7,8 +7,8 @@ export interface PlayableRow {
 }
 /**
  * The choice that holds for an input in a setup: its own, else every input's (`ANY_INPUT`), else not heard. A panel's
- * row (`panelKey(id)`, yggi/webmidi#71) is the same but for the middle: its own, else not heard, since what every
- * input plays is not a panel's to follow.
+ * row (`panelKey(id)`, yggi/webmidi#71) and a bridge taken (`bridgeInKey(name)`, decision 013) are the same but for the
+ * middle: their own, else not heard, since what every input plays is not theirs to follow.
  */
 export declare function choiceOf(setup: Setup, input: PortOption | string): PlaysChoice;
 /** Whether an input is heard in a setup: anything but `'none'`. */
