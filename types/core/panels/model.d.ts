@@ -60,6 +60,16 @@ export interface Control {
     readonly low?: number;
     readonly high?: number;
     readonly notes?: readonly number[];
+    /**
+     * How it looks, not what it sends (webmidi#95): drawn as the device it plays. `size` is its unit times this, 0.5–4
+     * (1 by default; a keyboard's white key is half its unit); `tint` its colour, `#rgb` or `#rrggbb`; a `pads`' `columns`
+     * how many stand in a row (1–16, four by default) and its `labels` the text on each pad, in its notes' order (its
+     * note number where there is none).
+     */
+    readonly size?: number;
+    readonly tint?: string;
+    readonly columns?: number;
+    readonly labels?: readonly string[];
 }
 /** A group repeated: once for each whole number `from` … `to`, as the parameter `name`. */
 export interface Repeat {
@@ -75,6 +85,13 @@ export interface Group {
     /** How many columns its grid has; without it the children stand in one row. */
     readonly columns?: number;
     readonly cell?: Cell;
+    /**
+     * Its children one at a time, chosen by a tab each (webmidi#95): a device that plays one part at a time, its pads
+     * the group chosen. How it looks only: every child is in the runtime, plays what it is sent and is silenced as ever.
+     */
+    readonly tabs?: boolean;
+    /** Its colour, `#rgb` or `#rrggbb`: the device's face behind its children. */
+    readonly tint?: string;
     /** 1–16, for everything in it. */
     readonly channel?: Num;
     /**
@@ -135,6 +152,12 @@ export declare const isGroup: (node: PanelNode) => node is Group;
 export declare const MAX_DEPTH = 16;
 /** The most columns a grid has, and the furthest cell. */
 export declare const MAX_GRID = 64;
+/** The smallest and largest a control's `size` is. */
+export declare const SIZE_RANGE: readonly [0.5, 4];
+/** The most pads in a row. */
+export declare const MAX_PAD_COLUMNS = 16;
+/** A colour as a panel keeps it: hex, so nothing but a colour reaches a style. */
+export declare const TINT: RegExp;
 /** The most overrides a repeated group keeps. */
 export declare const MAX_OVERRIDES = 64;
 /** A panel from what was kept: anything. Junk is dropped field by field; what has no id is no panel. */

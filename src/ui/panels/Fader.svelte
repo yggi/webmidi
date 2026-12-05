@@ -64,7 +64,7 @@
     flex: 1;
     width: 44px;
     min-height: var(--_fader, 132px);
-    border-radius: 8px;
+    border-radius: calc(8px * var(--wm-radius, 1));
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -80,7 +80,7 @@
     bottom: calc(var(--cap) / 2);
     left: calc(50% - 3px);
     width: 6px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--wm-radius, 1));
     background: linear-gradient(to top, var(--_tint, var(--_accent)) calc(var(--x) * 100%), var(--_line) 0);
     box-shadow: 0 0 0 1px color-mix(in oklab, var(--_text) 8%, transparent) inset;
   }
@@ -91,7 +91,7 @@
     bottom: calc(var(--x) * (100% - var(--cap)));
     height: var(--cap);
     border: 1px solid var(--_line);
-    border-radius: 5px;
+    border-radius: calc(5px * var(--wm-radius, 1));
     background: var(--_panel);
     box-shadow:
       0 2px 4px rgb(0 0 0 / 0.22),
@@ -105,7 +105,7 @@
     left: 5px;
     right: 5px;
     height: 2px;
-    border-radius: 1px;
+    border-radius: calc(1px * var(--wm-radius, 1));
     background: var(--_text);
   }
   .fader:focus-visible {

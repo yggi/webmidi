@@ -32,6 +32,11 @@ export interface ControlInstance {
     readonly cell?: Cell;
     /** A `keyboard`'s and a `pads`' notes, in order. */
     readonly notes: readonly number[];
+    /** How it looks (webmidi#95): its unit's multiple, its colour, a `pads`' row and the text on each pad (one for each of its notes at most). */
+    readonly size?: number;
+    readonly tint?: string;
+    readonly columns?: number;
+    readonly labels?: readonly string[];
 }
 export interface GroupInstance {
     readonly kind: 'group';
@@ -40,6 +45,9 @@ export interface GroupInstance {
     readonly label: string;
     readonly columns?: number;
     readonly cell?: Cell;
+    /** Its children one at a time, by a tab each; its colour (webmidi#95). */
+    readonly tabs?: boolean;
+    readonly tint?: string;
     readonly children: readonly InstanceNode[];
 }
 export type InstanceNode = ControlInstance | GroupInstance;

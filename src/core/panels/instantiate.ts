@@ -56,6 +56,11 @@ export interface ControlInstance {
   readonly cell?: Cell;
   /** A `keyboard`'s and a `pads`' notes, in order. */
   readonly notes: readonly number[];
+  /** How it looks (webmidi#95): its unit's multiple, its colour, a `pads`' row and the text on each pad (one for each of its notes at most). */
+  readonly size?: number;
+  readonly tint?: string;
+  readonly columns?: number;
+  readonly labels?: readonly string[];
 }
 
 export interface GroupInstance {
@@ -65,6 +70,9 @@ export interface GroupInstance {
   readonly label: string;
   readonly columns?: number;
   readonly cell?: Cell;
+  /** Its children one at a time, by a tab each; its colour (webmidi#95). */
+  readonly tabs?: boolean;
+  readonly tint?: string;
   readonly children: readonly InstanceNode[];
 }
 
@@ -215,6 +223,10 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       ...(drive !== undefined ? { drive, ...(at !== null ? { at: Math.round(at) } : {}) } : {}),
       ...(c.cell ? { cell: c.cell } : {}),
       notes,
+      ...(c.size !== undefined ? { size: c.size } : {}),
+      ...(c.tint !== undefined ? { tint: c.tint } : {}),
+      ...(c.columns !== undefined ? { columns: c.columns } : {}),
+      ...(c.labels && c.type === 'pads' ? { labels: c.labels.slice(0, notes.length) } : {}),
     };
     controls.push(instance);
     return instance;
@@ -261,7 +273,19 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       }
       for (const id of Object.keys(fields)) if (!childIds(g).includes(id)) errors.push(`${key}: the override names “${id}”, which isn’t one of its controls; it is left out.`);
       const { columns, children } = body(g, inner, channel, key, depth, used, source, fields);
-      return [{ kind: 'group', key, source, label: labelOf(own ?? g.label, inner, key), ...(columns ? { columns } : {}), ...(g.cell ? { cell: g.cell } : {}), children }];
+      return [
+        {
+          kind: 'group',
+          key,
+          source,
+          label: labelOf(own ?? g.label, inner, key),
+          ...(columns ? { columns } : {}),
+          ...(g.cell ? { cell: g.cell } : {}),
+          ...(g.tabs ? { tabs: true } : {}),
+          ...(g.tint ? { tint: g.tint } : {}),
+          children,
+        },
+      ];
     };
     if (!g.repeat) return one(scope, base);
     const from = valueOf(g.repeat.from, scope, base);

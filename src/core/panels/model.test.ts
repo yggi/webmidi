@@ -186,3 +186,25 @@ describe('@yggi/webmidi/panels', () => {
     expect(readFileSync('src/core/index.ts', 'utf8')).not.toContain('panels');
   });
 });
+
+describe('how a panel looks (webmidi#95)', () => {
+  const read = (v: Record<string, unknown>) => readPanel({ id: 'p', children: [v] })!.children[0]!;
+
+  it('keeps a control’s size, tint, a pads’ row and its labels, and a group’s tabs and tint, as written', () => {
+    const pads = { type: 'pads', notes: [36, 37, 38], columns: 3, labels: ['.', '0', 'ENTER'], size: 1.5, tint: '#f60' };
+    expect(read(pads)).toEqual(pads);
+    const group = { group: 'g', tabs: true, tint: '#1a1b1c', children: [{ type: 'knob' }] };
+    expect(read(group)).toEqual(group);
+  });
+
+  it('drops a size outside 0.5–4, a tint that isn’t hex, a row outside 1–16, and tabs that aren’t true', () => {
+    for (const size of [0.4, 4.5, '2']) expect(read({ type: 'knob', size })).toEqual({ type: 'knob' });
+    for (const tint of ['red', '#12345', 'url(x)', '#fff;color:red', 7]) expect(read({ type: 'knob', tint })).toEqual({ type: 'knob' });
+    for (const columns of [0, 17, 2.5]) expect(read({ type: 'pads', columns })).toEqual({ type: 'pads' });
+    expect(read({ group: 'g', tabs: 'yes', children: [] })).toEqual({ group: 'g', children: [] });
+  });
+
+  it('keeps a label that isn’t text as an empty one, so the rest stay on their pads', () => {
+    expect(read({ type: 'pads', labels: ['A', 3, 'C'] })).toEqual({ type: 'pads', labels: ['A', '', 'C'] });
+  });
+});
