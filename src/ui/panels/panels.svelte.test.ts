@@ -251,6 +251,13 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
     expect(all('[role=tab]').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
   });
 
+  it('stands tabs at the left in a column beside what they show, the device’s group buttons beside its pads (decision 015)', () => {
+    play({ ...face, children: [{ ...(face.children[0] as object), tabs: 'left' } as Panel['children'][number]] });
+    expect(one('.tabbing').classList.contains('side')).toBe(true);
+    expect(one('[role=tablist]').getAttribute('aria-orientation')).toBe('vertical');
+    expect(all('[role=tabpanel]').map((p) => p.hidden)).toEqual([false, true]);
+  });
+
   it('gives a control its size and tint, and a group its face, as style', () => {
     play(face);
     const ctl = one('.ctl.pads');

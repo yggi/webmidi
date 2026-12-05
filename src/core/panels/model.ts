@@ -108,8 +108,9 @@ export interface Group {
   /**
    * Its children one at a time, chosen by a tab each (webmidi#95): a device that plays one part at a time, its pads
    * the group chosen. How it looks only: every child is in the runtime, plays what it is sent and is silenced as ever.
+   * `'left'` stands the tabs in a column beside what they show (decision 015), as a device's group buttons beside its pads.
    */
-  readonly tabs?: boolean;
+  readonly tabs?: boolean | 'left';
   /** Its colour, `#rgb` or `#rrggbb`: the device's face behind its children. */
   readonly tint?: string;
   /** 1–16, for everything in it. */
@@ -299,7 +300,7 @@ function group(v: Record<string, unknown>, depth: number): Group {
     repeat,
     columns: isInt(v.columns, 1, MAX_GRID) ? v.columns : undefined,
     cell: cell(v.cell),
-    tabs: v.tabs === true ? true : undefined,
+    tabs: v.tabs === true || v.tabs === 'left' ? v.tabs : undefined,
     tint: tint(v.tint),
     channel: num(v.channel),
     overrides: repeat ? overridesOf(v.overrides, repeat) : undefined,

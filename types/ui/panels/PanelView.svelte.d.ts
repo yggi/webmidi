@@ -7,7 +7,8 @@
    *
    * Layout: a group with no `columns` is a row, one with `columns: 1` a strip (its fader as tall as the panel), any
    * other a grid; a child's `cell` places it. A group with `tabs` shows one child at a time, a tab for each, the others
-   * hidden, not taken away: a note held on one is released as on any (webmidi#95). A control's `size` scales its unit
+   * hidden, not taken away: a note held on one is released as on any (webmidi#95); `tabs: 'left'` stands them in a
+   * column beside what they show, as a device's group buttons stand beside its pads. A control's `size` scales its unit
    * and its `tint` colours it; a group's tint is its face. What the panel couldn't resolve is said under its name.
    */
 import { PanelRuntime } from '../../core/panels/index';

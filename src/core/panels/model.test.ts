@@ -202,6 +202,11 @@ describe('how a panel looks (webmidi#95)', () => {
     for (const tint of ['red', '#12345', 'url(x)', '#fff;color:red', 7]) expect(read({ type: 'knob', tint })).toEqual({ type: 'knob' });
     for (const columns of [0, 17, 2.5]) expect(read({ type: 'pads', columns })).toEqual({ type: 'pads' });
     expect(read({ group: 'g', tabs: 'yes', children: [] })).toEqual({ group: 'g', children: [] });
+    expect(read({ group: 'g', tabs: 'right', children: [] })).toEqual({ group: 'g', children: [] });
+  });
+
+  it('keeps tabs at the left as written (decision 015)', () => {
+    expect(read({ group: 'g', tabs: 'left', children: [] })).toEqual({ group: 'g', tabs: 'left', children: [] });
   });
 
   it('keeps a label that isn’t text as an empty one, so the rest stay on their pads', () => {

@@ -46,7 +46,7 @@ export interface GroupInstance {
     readonly columns?: number;
     readonly cell?: Cell;
     /** Its children one at a time, by a tab each; its colour (webmidi#95). */
-    readonly tabs?: boolean;
+    readonly tabs?: boolean | 'left';
     readonly tint?: string;
     readonly children: readonly InstanceNode[];
 }

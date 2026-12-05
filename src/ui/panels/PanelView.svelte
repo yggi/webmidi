@@ -8,7 +8,8 @@
    *
    * Layout: a group with no `columns` is a row, one with `columns: 1` a strip (its fader as tall as the panel), any
    * other a grid; a child's `cell` places it. A group with `tabs` shows one child at a time, a tab for each, the others
-   * hidden, not taken away: a note held on one is released as on any (webmidi#95). A control's `size` scales its unit
+   * hidden, not taken away: a note held on one is released as on any (webmidi#95); `tabs: 'left'` stands them in a
+   * column beside what they show, as a device's group buttons stand beside its pads. A control's `size` scales its unit
    * and its `tint` colours it; a group's tint is its face. What the panel couldn't resolve is said under its name.
    */
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
@@ -211,18 +212,20 @@
       {#if n.label}<h4>{n.label}</h4>{/if}
       {#if n.tabs}
         {@const open = showing(n)}
-        <div class="tabs" role="tablist" aria-label={n.label || n.key}>
+        <div class="tabbing" class:side={n.tabs === 'left'}>
+          <div class="tabs" role="tablist" aria-label={n.label || n.key} aria-orientation={n.tabs === 'left' ? 'vertical' : 'horizontal'}>
+            {#each n.children as child (child.key)}
+              <button type="button" role="tab" class="tab" aria-selected={child.key === open} onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}
+                >{tabName(child)}</button
+              >
+            {/each}
+          </div>
           {#each n.children as child (child.key)}
-            <button type="button" role="tab" class="tab" aria-selected={child.key === open} onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}
-              >{tabName(child)}</button
-            >
+            <div class="cells tabbed {shape(n.columns)}" role="tabpanel" aria-label={tabName(child)} hidden={child.key !== open} style={grid(n.columns)}>
+              {@render node(child)}
+            </div>
           {/each}
         </div>
-        {#each n.children as child (child.key)}
-          <div class="cells tabbed {shape(n.columns)}" role="tabpanel" aria-label={tabName(child)} hidden={child.key !== open} style={grid(n.columns)}>
-            {@render node(child)}
-          </div>
-        {/each}
       {:else}
         <div class="cells {shape(n.columns)}" style={grid(n.columns)}>
           {#each n.children as child (child.key)}{@render node(child)}{/each}
@@ -401,10 +404,30 @@
     border-color: color-mix(in oklab, var(--_face) 55%, var(--_line));
     background: color-mix(in oklab, var(--_face) 28%, var(--_panel));
   }
+  .tabbing {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
   .tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+  /* tabs in a column at the left, each as tall as an equal share of what they show beside */
+  .tabbing.side {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .side > .tabs {
+    display: grid;
+    flex: none;
+    grid-auto-rows: 1fr;
+    gap: 8px;
+  }
+  .side > .tabs > .tab {
+    min-width: calc(var(--_base) * 0.8);
   }
   .tab {
     min-width: 32px;
