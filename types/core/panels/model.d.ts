@@ -70,6 +70,8 @@ export interface Control {
     readonly tint?: string;
     readonly columns?: number;
     readonly labels?: readonly string[];
+    /** Small print above its label, as a device prints a control's second function over its name (`Tap` over Tempo); text only. */
+    readonly legend?: string;
 }
 /** A group repeated: once for each whole number `from` … `to`, as the parameter `name`. */
 export interface Repeat {
@@ -88,8 +90,9 @@ export interface Group {
     /**
      * Its children one at a time, chosen by a tab each (webmidi#95): a device that plays one part at a time, its pads
      * the group chosen. How it looks only: every child is in the runtime, plays what it is sent and is silenced as ever.
+     * `'left'` stands the tabs in a column beside what they show (decision 015), as a device's group buttons beside its pads.
      */
-    readonly tabs?: boolean;
+    readonly tabs?: boolean | 'left';
     /** Its colour, `#rgb` or `#rrggbb`: the device's face behind its children. */
     readonly tint?: string;
     /** 1–16, for everything in it. */

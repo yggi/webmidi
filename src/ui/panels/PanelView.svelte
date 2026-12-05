@@ -8,8 +8,9 @@
    *
    * Layout: a group with no `columns` is a row, one with `columns: 1` a strip (its fader as tall as the panel), any
    * other a grid; a child's `cell` places it. A group with `tabs` shows one child at a time, a tab for each, the others
-   * hidden, not taken away: a note held on one is released as on any (webmidi#95). A control's `size` scales its unit
-   * and its `tint` colours it; a group's tint is its face. What the panel couldn't resolve is said under its name.
+   * hidden, not taken away: a note held on one is released as on any (webmidi#95); `tabs: 'left'` stands them in a
+   * column beside what they show, as a device's group buttons stand beside its pads. A control's `size` scales its unit
+   * and its `tint` colours it; a group's tint is its face. A control with nothing to send is idle: drawn, dimmed, not pressed. What the panel couldn't resolve is said under its name.
    */
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
   import { repeatValueOf, samePath, type Cell, type NodePath, type Panel } from '../../core/panels/index';
@@ -94,6 +95,11 @@
   const place = (cell?: Cell) => (cell ? `grid-column: ${cell.column ?? 'auto'} / span ${cell.columns ?? 1}; grid-row: ${cell.row ?? 'auto'} / span ${cell.rows ?? 1};` : '');
   const grid = (columns?: number) => (columns && columns > 1 ? `grid-template-columns: repeat(${columns}, minmax(0, auto));` : '');
   const shape = (columns?: number) => (!columns ? 'row' : columns === 1 ? 'strip' : 'grid');
+  /**
+   * A control with nothing to send (no binding, no note, nothing driving it): drawn as it stands on a device, idle, and
+   * not pressed (decision 015). In an editor it is chosen as any.
+   */
+  const idle = (c: ControlInstance) => !onselect && c.type !== 'label' && !c.bindings.length && !c.notes.length && c.drive === undefined;
   /** A control's own unit and colour, where it has them. */
   const look = (c: ControlInstance) => `${c.size !== undefined ? `--_unit: calc(var(--_base) * ${c.size});` : ''}${c.tint ? `--_tint: ${c.tint};` : ''}`;
 
@@ -127,6 +133,8 @@
   {@const name = c.label || c.key}
   <div
     class="ctl {c.type}"
+    class:idle={idle(c)}
+    aria-disabled={idle(c) || undefined}
     class:picked={samePath(c.source, selected)}
     style={place(c.cell) + look(c)}
     style:--whites={c.type === 'keyboard' ? c.notes.filter((n) => !isBlackKey(n)).length : undefined}
@@ -144,7 +152,7 @@
         onkeydown={(e) => byKey(e, c.source)}
       ></button>
     {/if}
-    <div class="widget" inert={!!onselect}>
+    <div class="widget" inert={!!onselect || idle(c)}>
       {#if c.type === 'knob'}
         <Knob
           value={v.x}
@@ -187,6 +195,7 @@
         />
       {/if}
     </div>
+    {#if c.legend}<span class="legend">{c.legend}</span>{/if}
     {#if c.label}<span class="name" class:text={c.type === 'label'}>{c.label}</span>{/if}
     {#if (c.type === 'knob' || c.type === 'fader') && c.bindings.length}<span class="num" aria-hidden="true">{readout(c, v.x)}</span>{/if}
   </div>
@@ -211,18 +220,26 @@
       {#if n.label}<h4>{n.label}</h4>{/if}
       {#if n.tabs}
         {@const open = showing(n)}
-        <div class="tabs" role="tablist" aria-label={n.label || n.key}>
+        <div class="tabbing" class:side={n.tabs === 'left'}>
+          <div class="tabs" role="tablist" aria-label={n.label || n.key} aria-orientation={n.tabs === 'left' ? 'vertical' : 'horizontal'}>
+            {#each n.children as child (child.key)}
+              <button
+                type="button"
+                role="tab"
+                class="tab"
+                class:tinted={child.kind === 'group' && !!child.tint}
+                style={child.kind === 'group' && child.tint ? `--_face: ${child.tint};` : undefined}
+                aria-selected={child.key === open}
+                onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}>{tabName(child)}</button
+              >
+            {/each}
+          </div>
           {#each n.children as child (child.key)}
-            <button type="button" role="tab" class="tab" aria-selected={child.key === open} onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}
-              >{tabName(child)}</button
-            >
+            <div class="cells tabbed {shape(n.columns)}" role="tabpanel" aria-label={tabName(child)} hidden={child.key !== open} style={grid(n.columns)}>
+              {@render node(child)}
+            </div>
           {/each}
         </div>
-        {#each n.children as child (child.key)}
-          <div class="cells tabbed {shape(n.columns)}" role="tabpanel" aria-label={tabName(child)} hidden={child.key !== open} style={grid(n.columns)}>
-            {@render node(child)}
-          </div>
-        {/each}
       {:else}
         <div class="cells {shape(n.columns)}" style={grid(n.columns)}>
           {#each n.children as child (child.key)}{@render node(child)}{/each}
@@ -401,10 +418,40 @@
     border-color: color-mix(in oklab, var(--_face) 55%, var(--_line));
     background: color-mix(in oklab, var(--_face) 28%, var(--_panel));
   }
+  .tabbing {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
   .tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+  /* a row of tabs takes the width its group has and wraps there, rather than widening the group to hold every tab;
+     the group fills the row it is in, and is never narrower than the tab it shows */
+  .group:has(> .tabbing:not(.side)) {
+    flex: 1 1 auto;
+    min-width: fit-content;
+  }
+  .tabbing:not(.side) > .tabs {
+    width: 0;
+    min-width: 100%;
+  }
+  /* tabs in a column at the left, each as tall as an equal share of what they show beside */
+  .tabbing.side {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .side > .tabs {
+    display: grid;
+    flex: none;
+    grid-auto-rows: 1fr;
+    gap: 8px;
+  }
+  .side > .tabs > .tab {
+    min-width: calc(var(--_base) * 0.8);
   }
   .tab {
     min-width: 32px;
@@ -422,6 +469,14 @@
     border-color: var(--_accent);
     background: color-mix(in oklab, var(--_accent) 18%, var(--_panel));
     color: var(--_text);
+  }
+  /* a tab whose group has a colour: underlined in it, filled with it when chosen, as a device's track buttons */
+  .tab.tinted {
+    border-bottom: 3px solid var(--_face);
+  }
+  .tab.tinted[aria-selected='true'] {
+    border-color: var(--_face);
+    background: color-mix(in oklab, var(--_face) 45%, var(--_panel));
   }
   .tab:focus-visible {
     outline: 2px solid var(--_accent);
@@ -454,6 +509,10 @@
     font: 700 11px/1 var(--wm-font-num, ui-monospace, monospace);
     letter-spacing: 0.06em;
     text-align: center;
+  }
+  /* a control with nothing to send: there, as on the device, and quiet */
+  .ctl.idle {
+    opacity: 0.5;
   }
   .ctl {
     display: flex;
@@ -538,6 +597,23 @@
     white-space: nowrap;
   }
   /* a label on its own is text, as written */
+  /* a device's second function, printed small at the top of its widget, as on a device's key: it takes no room of its own, so a row stays in line */
+  .ctl:has(> .legend) {
+    position: relative;
+  }
+  .legend {
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    pointer-events: none;
+    color: var(--_muted);
+    font: 600 8px/1.15 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0 3px;
+  }
   .name.text {
     color: var(--_text);
     font: 600 14px/1.3 var(--wm-font, system-ui, sans-serif);

@@ -61,6 +61,8 @@ export interface ControlInstance {
   readonly tint?: string;
   readonly columns?: number;
   readonly labels?: readonly string[];
+  /** Small print above its label (a device's second function). */
+  readonly legend?: string;
 }
 
 export interface GroupInstance {
@@ -71,7 +73,7 @@ export interface GroupInstance {
   readonly columns?: number;
   readonly cell?: Cell;
   /** Its children one at a time, by a tab each; its colour (webmidi#95). */
-  readonly tabs?: boolean;
+  readonly tabs?: boolean | 'left';
   readonly tint?: string;
   readonly children: readonly InstanceNode[];
 }
@@ -227,6 +229,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       ...(c.tint !== undefined ? { tint: c.tint } : {}),
       ...(c.columns !== undefined ? { columns: c.columns } : {}),
       ...(c.labels && c.type === 'pads' ? { labels: c.labels.slice(0, notes.length) } : {}),
+      ...(c.legend ? { legend: c.legend } : {}),
     };
     controls.push(instance);
     return instance;
@@ -281,7 +284,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
           label: labelOf(own ?? g.label, inner, key),
           ...(columns ? { columns } : {}),
           ...(g.cell ? { cell: g.cell } : {}),
-          ...(g.tabs ? { tabs: true } : {}),
+          ...(g.tabs ? { tabs: g.tabs } : {}),
           ...(g.tint ? { tint: g.tint } : {}),
           children,
         },

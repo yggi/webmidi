@@ -251,6 +251,58 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
     expect(all('[role=tab]').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
   });
 
+  it('stands tabs at the left in a column beside what they show, the device’s group buttons beside its pads (decision 015)', () => {
+    play({ ...face, children: [{ ...(face.children[0] as object), tabs: 'left' } as Panel['children'][number]] });
+    expect(one('.tabbing').classList.contains('side')).toBe(true);
+    expect(one('[role=tablist]').getAttribute('aria-orientation')).toBe('vertical');
+    expect(all('[role=tabpanel]').map((p) => p.hidden)).toEqual([false, true]);
+  });
+
+  it('draws a control with nothing to send as idle, as it stands on the device, and one that sends as any (decision 015)', () => {
+    play({
+      id: 'i',
+      name: 'I',
+      children: [
+        { type: 'button', id: 'save', label: 'Save' },
+        { type: 'knob', id: 'k', label: 'K', bind: [{ kind: 'cc', number: 1 }] },
+        { type: 'label', id: 'l', label: 'L' },
+      ],
+    });
+    expect(all('.ctl').map((c) => [c.classList.contains('idle'), c.getAttribute('aria-disabled')])).toEqual([
+      [true, 'true'],
+      [false, null],
+      [false, null],
+    ]);
+  });
+
+  it('prints a control’s legend over its label, and colours a tab by its group’s tint (decision 015)', () => {
+    play({
+      id: 't',
+      name: 'T',
+      children: [
+        { type: 'button', id: 'tempo', label: 'Tempo', legend: 'Tap' },
+        {
+          group: 'tracks',
+          tabs: true,
+          children: [
+            { group: 's1', label: 'Synth 1', tint: '#8a63ff', children: [{ type: 'knob', id: 'k' }] },
+            { group: 's2', label: 'Synth 2', children: [{ type: 'knob', id: 'k' }] },
+          ],
+        },
+      ],
+    });
+    const tempo = one('.ctl.button');
+    expect([...tempo.querySelectorAll('.legend, .name')].map((e) => [e.className.split(' ')[0], e.textContent])).toEqual([
+      ['legend', 'Tap'],
+      ['name', 'Tempo'],
+    ]);
+    const tabs = all('[role=tab]');
+    expect(tabs.map((t) => [t.classList.contains('tinted'), t.getAttribute('style')])).toEqual([
+      [true, '--_face: #8a63ff;'],
+      [false, null],
+    ]);
+  });
+
   it('gives a control its size and tint, and a group its face, as style', () => {
     play(face);
     const ctl = one('.ctl.pads');
