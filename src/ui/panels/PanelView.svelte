@@ -10,7 +10,7 @@
    * other a grid; a child's `cell` places it. A group with `tabs` shows one child at a time, a tab for each, the others
    * hidden, not taken away: a note held on one is released as on any (webmidi#95); `tabs: 'left'` stands them in a
    * column beside what they show, as a device's group buttons stand beside its pads. A control's `size` scales its unit
-   * and its `tint` colours it; a group's tint is its face. What the panel couldn't resolve is said under its name.
+   * and its `tint` colours it; a group's tint is its face. A control with nothing to send is idle: drawn, dimmed, not pressed. What the panel couldn't resolve is said under its name.
    */
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
   import { repeatValueOf, samePath, type Cell, type NodePath, type Panel } from '../../core/panels/index';
@@ -95,6 +95,11 @@
   const place = (cell?: Cell) => (cell ? `grid-column: ${cell.column ?? 'auto'} / span ${cell.columns ?? 1}; grid-row: ${cell.row ?? 'auto'} / span ${cell.rows ?? 1};` : '');
   const grid = (columns?: number) => (columns && columns > 1 ? `grid-template-columns: repeat(${columns}, minmax(0, auto));` : '');
   const shape = (columns?: number) => (!columns ? 'row' : columns === 1 ? 'strip' : 'grid');
+  /**
+   * A control with nothing to send (no binding, no note, nothing driving it): drawn as it stands on a device, idle, and
+   * not pressed (decision 015). In an editor it is chosen as any.
+   */
+  const idle = (c: ControlInstance) => !onselect && c.type !== 'label' && !c.bindings.length && !c.notes.length && c.drive === undefined;
   /** A control's own unit and colour, where it has them. */
   const look = (c: ControlInstance) => `${c.size !== undefined ? `--_unit: calc(var(--_base) * ${c.size});` : ''}${c.tint ? `--_tint: ${c.tint};` : ''}`;
 
@@ -128,6 +133,8 @@
   {@const name = c.label || c.key}
   <div
     class="ctl {c.type}"
+    class:idle={idle(c)}
+    aria-disabled={idle(c) || undefined}
     class:picked={samePath(c.source, selected)}
     style={place(c.cell) + look(c)}
     style:--whites={c.type === 'keyboard' ? c.notes.filter((n) => !isBlackKey(n)).length : undefined}
@@ -145,7 +152,7 @@
         onkeydown={(e) => byKey(e, c.source)}
       ></button>
     {/if}
-    <div class="widget" inert={!!onselect}>
+    <div class="widget" inert={!!onselect || idle(c)}>
       {#if c.type === 'knob'}
         <Knob
           value={v.x}
@@ -477,6 +484,10 @@
     font: 700 11px/1 var(--wm-font-num, ui-monospace, monospace);
     letter-spacing: 0.06em;
     text-align: center;
+  }
+  /* a control with nothing to send: there, as on the device, and quiet */
+  .ctl.idle {
+    opacity: 0.5;
   }
   .ctl {
     display: flex;

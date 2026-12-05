@@ -258,6 +258,23 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
     expect(all('[role=tabpanel]').map((p) => p.hidden)).toEqual([false, true]);
   });
 
+  it('draws a control with nothing to send as idle, as it stands on the device, and one that sends as any (decision 015)', () => {
+    play({
+      id: 'i',
+      name: 'I',
+      children: [
+        { type: 'button', id: 'save', label: 'Save' },
+        { type: 'knob', id: 'k', label: 'K', bind: [{ kind: 'cc', number: 1 }] },
+        { type: 'label', id: 'l', label: 'L' },
+      ],
+    });
+    expect(all('.ctl').map((c) => [c.classList.contains('idle'), c.getAttribute('aria-disabled')])).toEqual([
+      [true, 'true'],
+      [false, null],
+      [false, null],
+    ]);
+  });
+
   it('gives a control its size and tint, and a group its face, as style', () => {
     play(face);
     const ctl = one('.ctl.pads');
