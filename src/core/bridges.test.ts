@@ -262,6 +262,58 @@ describe('the notes held through a bridge taken, released when it goes (decision
     ]);
   });
 
+  it('a bend left off centre is re-centred and channel pressure left above 0 zeroed, only where the bridge left them so', () => {
+    const notes = new BridgeNotes();
+    notes.sent(ANA, [
+      { output: 'o1', data: [0xe1, 0, 96] },
+      { output: 'o1', data: [0xd1, 70] },
+      { output: 'o1', data: [0x91, 60, 100] },
+      { output: 'o2', data: [0xe0, 0x7f, 0x7f] },
+      { output: 'o2', data: [0xe0, 0x00, 0x40] },
+      { output: 'o2', data: [0xd4, 30] },
+      { output: 'o2', data: [0xd4, 0] },
+      { output: 'o2', data: [0xe5, 0x01, 0x40] },
+      { output: 'o1', data: [0xb1, 64, 127] },
+    ]);
+    expect(notes.held(ANA)).toBe(5);
+    expect(notes.gone(ANA)).toEqual([
+      { output: 'o1', data: [0x81, 60, 0] },
+      { output: 'o1', data: [0xb1, 64, 0] },
+      { output: 'o1', data: [0xe1, 0x00, 0x40] },
+      { output: 'o2', data: [0xe5, 0x00, 0x40] },
+      { output: 'o1', data: [0xd1, 0] },
+    ]);
+  });
+
+  it('a bend and a pressure are kept per output and channel: two channels bent on one output are both re-centred', () => {
+    const notes = new BridgeNotes();
+    notes.sent(ANA, [
+      { output: 'o1', data: [0xe0, 0, 0] },
+      { output: 'o1', data: [0xe1, 0, 0] },
+      { output: 'o1', data: [0xd0, 9] },
+      { output: 'o1', data: [0xd1, 9] },
+    ]);
+    expect(notes.gone(ANA)).toEqual([
+      { output: 'o1', data: [0xe0, 0x00, 0x40] },
+      { output: 'o1', data: [0xe1, 0x00, 0x40] },
+      { output: 'o1', data: [0xd0, 0] },
+      { output: 'o1', data: [0xd1, 0] },
+    ]);
+  });
+
+  it('every bend but the centre, and every pressure but 0, is reset; the centre and 0 are not', () => {
+    for (let v = 0; v < 16384; v++) {
+      const notes = new BridgeNotes();
+      notes.sent(ANA, [{ output: 'o1', data: [0xe2, v & 0x7f, v >> 7] }]);
+      expect([v, notes.gone(ANA)]).toEqual([v, v === 8192 ? [] : [{ output: 'o1', data: [0xe2, 0x00, 0x40] }]]);
+    }
+    for (let v = 0; v < 128; v++) {
+      const notes = new BridgeNotes();
+      notes.sent(ANA, [{ output: 'o1', data: [0xd2, v] }]);
+      expect([v, notes.gone(ANA)]).toEqual([v, v === 0 ? [] : [{ output: 'o1', data: [0xd2, 0] }]]);
+    }
+  });
+
   it('one bridge’s going releases its own notes only', () => {
     const notes = new BridgeNotes();
     notes.sent(ANA, [{ output: 'o1', data: [0x90, 60, 100] }]);

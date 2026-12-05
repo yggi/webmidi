@@ -19,15 +19,23 @@ export declare function bridgePort(send: BridgeSend): MidiPort;
  * (decision 013, as decision 008's cut): the frontend notes each message it sent from a bridge's row (`sent`, the
  * forwards of `forwardsOf` as they were sent; a panel's as `{ output: panelKey(id), data }`), and when the frontend
  * says the bridge has gone (its link dropped, its sender withdrew it, this setup gave it up, a panic), `gone` gives a
- * note-off for each note still held and a sustain release for each pedal still down, to the output and on the channel
- * each was sent to, whatever the book says by then.
+ * note-off for each note still held, a sustain release for each pedal still down, the bend re-centred where it was
+ * left off centre and the channel pressure zeroed where it was left above 0 (a bend left bent detunes the next note
+ * anyone plays there), to the output and on the channel each was sent to, whatever the book says by then. Only what
+ * the bridge itself left is reset: an output and channel it never bent or pressed is sent nothing.
  */
 export declare class BridgeNotes {
     #private;
-    /** Messages sent from a bridge's row, noted: a note-on held until its note-off on the same output and channel, a sustain pedal down until it is let up. */
+    /**
+     * Messages sent from a bridge's row, noted: a note-on held until its note-off on the same output and channel, a
+     * sustain pedal down until it is let up, a bend until it is back at the centre, channel pressure until it is back at 0.
+     */
     sent(bridge: string, forwards: readonly Forward[]): void;
-    /** How many notes and pedals are held through a bridge. */
+    /** How many notes, pedals, bends and pressures are held through a bridge. */
     held(bridge: string): number;
-    /** The bridge gone: a release for everything held through it (each note's off, then each pedal's up), and the bridge forgotten. */
+    /**
+     * The bridge gone: a reset for everything held through it (each note's off, then each pedal's up, then each bend
+     * re-centred, then each pressure zeroed), and the bridge forgotten.
+     */
     gone(bridge: string): Forward[];
 }

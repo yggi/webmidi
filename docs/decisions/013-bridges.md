@@ -1,6 +1,6 @@
 # 013 · Bridges: a bridge offered is a column, a bridge taken a row, kept by name; one never crosses the other, and a bridge that goes releases its notes
 
-**Date:** 2026-12-04 · **Status:** proposed (the owner chose yggi/jambot#785's recommendations on 2026-12-04; this record waits for the owner's word on its own choices: the keys' prefixes, the name's limit, what is released) · Issues: [#89](https://github.com/yggi/webmidi/issues/89), yggi/jambot#785 · Builds on [005](005-control-panels.md), [006](006-a-port-kept-is-its-names.md), [007](007-panels-in-the-patch.md), [008](008-silencing-is-two-things.md)
+**Date:** 2026-12-04 · **Status:** accepted (the owner chose yggi/jambot#785's recommendations on 2026-12-04, and ruled on this record's own choices on 2026-12-05: the prefixes `bridge-out:` and `bridge-in:` and the 64-character limit accepted; the release also re-centres a bend and zeroes channel pressure where the bridge left them) · Issues: [#89](https://github.com/yggi/webmidi/issues/89), yggi/jambot#785 · Builds on [005](005-control-panels.md), [006](006-a-port-kept-is-its-names.md), [007](007-panels-in-the-patch.md), [008](008-silencing-is-two-things.md)
 
 ## Context
 
@@ -27,8 +27,9 @@ webmidi needs no network and no session; it owns the two kinds in the patch, the
   The row a bridge taken plays (`forwardsAsPlayed`) doesn't carry it to a bridge offered either; the matrix draws the crossing as a dash.
   A panel's column may be crossed by a bridge taken, and a panel's row may cross a bridge offered: a panel echoes nothing it is sent (decision 007), so nothing loops through it.
 - **No stuck notes: a bridge that goes releases what it holds**, as decision 008's cut.
-  `BridgeNotes` keeps, per bridge taken, each note-on sent (by output, channel and note) until its note-off, and each sustain pedal down until it is let up, from the forwards the frontend says it sent (`sent`).
-  When the frontend says the bridge has gone (its link dropped, its sender withdrew it, this setup gave it up, a panic), `gone(name)` gives a note-off for every note still held and then a pedal up for every pedal still down, each to the output and on the channel it was sent to, whatever the book says by then.
+  `BridgeNotes` keeps, per bridge taken, each note-on sent (by output, channel and note) until its note-off, each sustain pedal down until it is let up, each pitch bend off centre until it is back at 8192, and each channel pressure above 0 until it is back at 0, from the forwards the frontend says it sent (`sent`).
+  When the frontend says the bridge has gone (its link dropped, its sender withdrew it, this setup gave it up, a panic), `gone(name)` gives a note-off for every note still held, then a pedal up for every pedal still down, then a bend at the centre for every bend left off it, then pressure 0 for every pressure left above it, each to the output and on the channel it was sent to, whatever the book says by then.
+  A bend left bent detunes the next note anyone plays on that channel, so it is reset as a note is released; only an output and channel the bridge itself bent or pressed is sent anything, so a bend another player set there is left alone.
   Releasing by what was sent, not by the book (decision 007 routes a panel's release by the book of before), holds when a crossing changed or the bridge was given up since the note began.
 - **Giving a bridge up takes its routes with it**: an offer's column in every row and context, a bridge taken its row and its Plays choice; the matrix asks first when there are any, as for an output or a panel.
 - **The matrix draws them where the frontend gives `bridges`** (`{ offered, plays? }`, the names other players offer now): the setup's offers as columns after the panels ("BRIDGE OUT"), its bridges taken as rows after the panels' ("BRIDGE"), a bridge offered and not taken as a chip that takes it, and "Offer an output…", a name typed, which offers one. A frontend that gives none draws none.
@@ -45,4 +46,4 @@ webmidi needs no network and no session; it owns the two kinds in the patch, the
 - On the wire: nothing changes for a setup with no bridges; a bridge's bytes go to the frontend's callback, never to a port.
 - A frontend wires three things: the offers to its session (`bridgePort` under each `bridgeOutKey`, which it looks up by a forward's `output` as it looks up a device by its key), the bytes it receives to `forwardsOf` on the bridge's row (noting them with `BridgeNotes.sent`), and `BridgeNotes.gone` whenever a bridge goes.
 - The standalone page (`site/`) has no session and offers no bridges.
-- Open for the owner: whether the release should also reset a bend and channel pressure left off centre; whether the matrix should say which player offers a bridge (the name carries it in Jambot).
+- Open: whether the matrix should say which player offers a bridge (the name carries it in Jambot).

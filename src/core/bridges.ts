@@ -48,20 +48,33 @@ const NOTE_OFF = 0x80;
 const NOTE_ON = 0x90;
 const CONTROL_CHANGE = 0xb0;
 const SUSTAIN = 64;
+const PRESSURE = 0xd0;
+const BEND = 0xe0;
+/** The pitch bend's centre, as its two data bytes: 8192 = 0x2000. */
+const CENTRE = [0x00, 0x40] as const;
 
 /**
  * The notes held through each bridge taken, by where they were sent, so none is left sounding when a bridge goes
  * (decision 013, as decision 008's cut): the frontend notes each message it sent from a bridge's row (`sent`, the
  * forwards of `forwardsOf` as they were sent; a panel's as `{ output: panelKey(id), data }`), and when the frontend
  * says the bridge has gone (its link dropped, its sender withdrew it, this setup gave it up, a panic), `gone` gives a
- * note-off for each note still held and a sustain release for each pedal still down, to the output and on the channel
- * each was sent to, whatever the book says by then.
+ * note-off for each note still held, a sustain release for each pedal still down, the bend re-centred where it was
+ * left off centre and the channel pressure zeroed where it was left above 0 (a bend left bent detunes the next note
+ * anyone plays there), to the output and on the channel each was sent to, whatever the book says by then. Only what
+ * the bridge itself left is reset: an output and channel it never bent or pressed is sent nothing.
  */
 export class BridgeNotes {
-  /** By bridge name: by `output|channel|note`, a note held; by `output|channel|pedal`, the sustain pedal down. */
+  /**
+   * By bridge name: by `output|channel|note`, a note held; by `output|channel|pedal`, the sustain pedal down; by
+   * `output|channel|bend`, a bend off centre; by `output|channel|pressure`, channel pressure above 0. Each kept as the
+   * message that resets it.
+   */
   readonly #held = new Map<string, Map<string, Forward>>();
 
-  /** Messages sent from a bridge's row, noted: a note-on held until its note-off on the same output and channel, a sustain pedal down until it is let up. */
+  /**
+   * Messages sent from a bridge's row, noted: a note-on held until its note-off on the same output and channel, a
+   * sustain pedal down until it is let up, a bend until it is back at the centre, channel pressure until it is back at 0.
+   */
   sent(bridge: string, forwards: readonly Forward[]): void {
     for (const f of forwards) {
       const [status = 0, number = 0, value = 0] = f.data;
@@ -75,21 +88,32 @@ export class BridgeNotes {
         const id = `${f.output}|${channel}|pedal`;
         if (value >= 64) this.#of(bridge).set(id, { output: f.output, data: [CONTROL_CHANGE | channel, SUSTAIN, 0] });
         else this.#held.get(bridge)?.delete(id);
+      } else if (kind === BEND) {
+        const id = `${f.output}|${channel}|bend`;
+        if (number !== CENTRE[0] || value !== CENTRE[1]) this.#of(bridge).set(id, { output: f.output, data: [BEND | channel, ...CENTRE] });
+        else this.#held.get(bridge)?.delete(id);
+      } else if (kind === PRESSURE) {
+        const id = `${f.output}|${channel}|pressure`;
+        if (number > 0) this.#of(bridge).set(id, { output: f.output, data: [PRESSURE | channel, 0] });
+        else this.#held.get(bridge)?.delete(id);
       }
     }
   }
 
-  /** How many notes and pedals are held through a bridge. */
+  /** How many notes, pedals, bends and pressures are held through a bridge. */
   held(bridge: string): number {
     return this.#held.get(bridge)?.size ?? 0;
   }
 
-  /** The bridge gone: a release for everything held through it (each note's off, then each pedal's up), and the bridge forgotten. */
+  /**
+   * The bridge gone: a reset for everything held through it (each note's off, then each pedal's up, then each bend
+   * re-centred, then each pressure zeroed), and the bridge forgotten.
+   */
   gone(bridge: string): Forward[] {
     const held = [...(this.#held.get(bridge)?.values() ?? [])];
     this.#held.delete(bridge);
-    const pedal = (f: Forward) => (f.data[0]! & 0xf0) === CONTROL_CHANGE;
-    return [...held.filter((f) => !pedal(f)), ...held.filter(pedal)];
+    const of = (kind: number) => held.filter((f) => (f.data[0]! & 0xf0) === kind);
+    return [...of(NOTE_OFF), ...of(CONTROL_CHANGE), ...of(BEND), ...of(PRESSURE)];
   }
 
   #of(bridge: string): Map<string, Forward> {
