@@ -16,6 +16,7 @@ import {
   type Group,
   type NodePath,
   type Num,
+  OVERRIDE_PATH,
   type Panel,
   type PanelNode,
 } from './model';
@@ -50,6 +51,8 @@ export interface ControlInstance {
   readonly bindings: readonly BoundMessage[];
   /** The source that drives it (decision 014), where the frontend offers it; one it doesn't is left out, and said. */
   readonly drive?: string;
+  /** With `drive`, the source's value it is a cue for (decision 014): on there, off elsewhere. */
+  readonly at?: number;
   readonly cell?: Cell;
   /** A `keyboard`'s and a `pads`' notes, in order. */
   readonly notes: readonly number[];
@@ -89,6 +92,31 @@ export const MAX_VALUE: Readonly<Record<BindingKind, number>> = { cc: 127, cc14:
 export const DRIVABLE: readonly ControlType[] = ['button', 'switch', 'knob', 'fader'];
 
 const DEFAULT_KEYS = { low: 48, high: 72 };
+
+/** A control with the numbers an override gives it set (decision 014), or a reason it can't take one, in words. */
+function patched(c: Control, fields: Readonly<Record<string, number>>): Control | string {
+  let next: Control = c;
+  for (const [path, n] of Object.entries(fields)) {
+    const m = OVERRIDE_PATH.exec(path)!;
+    const field = m[2]!;
+    if (field === 'value') {
+      if (!(n >= 0 && n <= 1)) return `${path}: ${n} is no value (0 to 1).`;
+      next = { ...next, value: n };
+    } else if (field === 'low' || field === 'high' || field === 'at') next = { ...next, [field]: n };
+    else {
+      const i = Number(m[3]);
+      const b = next.bind?.[i];
+      if (!b) return `${path}: “${c.id}” has no binding ${i}.`;
+      const what = m[4]!;
+      const changed =
+        what === 'number' || what === 'channel'
+          ? { ...b, [what]: n }
+          : { ...b, range: (m[5] === '0' ? [n, b.range?.[1] ?? MAX_VALUE[b.kind]] : [b.range?.[0] ?? 0, n]) as readonly [Num, Num] };
+      next = { ...next, bind: next.bind!.map((x, j) => (j === i ? changed : x)) };
+    }
+  }
+  return next;
+}
 const DEFAULT_PADS: readonly number[] = [36, 38, 42, 46];
 
 /**
@@ -96,6 +124,9 @@ const DEFAULT_PADS: readonly number[] = [36, 38, 42, 46];
  * by a source not among them, or one that can't be driven (not `DRIVABLE`), keeps its `drive` out and is said in
  * `errors`; without them (an editor that drives nothing), a control's `drive` is kept as written, and nothing is said.
  */
+/** An instance's override numbers, by control id, by path. */
+type Fields = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
 export function instantiate(panel: Panel, sources?: readonly string[]): PanelInstance {
   const errors: string[] = [];
   const controls: ControlInstance[] = [];
@@ -167,6 +198,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
   };
 
   const control = (c: Control, scope: Scope, channel: number, key: string, source: NodePath): ControlInstance => {
+    const at = c.at === undefined || c.drive === undefined ? null : valueOf(c.at, scope, key);
     const low = c.low ?? DEFAULT_KEYS.low;
     const high = Math.max(low, c.high ?? DEFAULT_KEYS.high);
     const drive = c.drive === undefined ? undefined : driveOf(c, key);
@@ -180,7 +212,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       value: c.value ?? 0,
       channel,
       bindings: (c.bind ?? []).flatMap((b) => bound(b, scope, channel, key) ?? []),
-      ...(drive !== undefined ? { drive } : {}),
+      ...(drive !== undefined ? { drive, ...(at !== null ? { at: Math.round(at) } : {}) } : {}),
       ...(c.cell ? { cell: c.cell } : {}),
       notes,
     };
@@ -189,8 +221,17 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
   };
 
   /** One instance of a group: its children inline, in the scope it stands in, or a template's, in the scope `with` gives. */
-  const body = (g: Group, scope: Scope, channel: number, key: string, depth: number, used: readonly string[], source: NodePath): { columns?: number; children: InstanceNode[] } => {
-    if (g.use === undefined) return { columns: g.columns, children: nodes(g.children ?? [], scope, channel, key, depth + 1, used, source) };
+  const body = (
+    g: Group,
+    scope: Scope,
+    channel: number,
+    key: string,
+    depth: number,
+    used: readonly string[],
+    source: NodePath,
+    fields: Fields,
+  ): { columns?: number; children: InstanceNode[] } => {
+    if (g.use === undefined) return { columns: g.columns, children: nodes(g.children ?? [], scope, channel, key, depth + 1, used, source, fields) };
     const t = panel.templates && Object.hasOwn(panel.templates, g.use) ? panel.templates[g.use]! : null;
     if (!t) return (errors.push(`${key}: there is no template “${g.use}”.`), { children: [] });
     if (used.includes(g.use)) return (errors.push(`${key}: the template “${g.use}” uses itself.`), { children: [] });
@@ -200,7 +241,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       if (v === null) return { children: [] };
       given[p] = v;
     }
-    return { columns: g.columns ?? t.columns, children: nodes(t.children, given, channel, key, depth + 1, [...used, g.use], { template: g.use, at: [] }) };
+    return { columns: g.columns ?? t.columns, children: nodes(t.children, given, channel, key, depth + 1, [...used, g.use], { template: g.use, at: [] }, fields) };
   };
 
   const group = (g: Group, scope: Scope, inherited: number, parent: string, depth: number, used: readonly string[], source: NodePath): GroupInstance[] => {
@@ -208,8 +249,18 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
     const one = (inner: Scope, key: string, value?: number): GroupInstance[] => {
       if (!room()) return [];
       const channel = channelOf(g.channel, inner, inherited, key);
-      const own = value !== undefined && g.overrides && Object.hasOwn(g.overrides, String(value)) ? g.overrides[String(value)]!.label : undefined;
-      const { columns, children } = body(g, inner, channel, key, depth, used, source);
+      const override = value !== undefined && g.overrides && Object.hasOwn(g.overrides, String(value)) ? g.overrides[String(value)]! : undefined;
+      const own = override?.label;
+      // (an override's numbers read in the instance's scope, so a template's control takes them as plain numbers)
+      const fields: Record<string, Record<string, number>> = {};
+      for (const [path, v] of Object.entries(override?.fields ?? {})) {
+        const n = valueOf(v, inner, key);
+        if (n === null) continue;
+        const id = path.slice(0, path.indexOf('.'));
+        (fields[id] ??= {})[path] = n;
+      }
+      for (const id of Object.keys(fields)) if (!childIds(g).includes(id)) errors.push(`${key}: the override names “${id}”, which isn’t one of its controls; it is left out.`);
+      const { columns, children } = body(g, inner, channel, key, depth, used, source, fields);
       return [{ kind: 'group', key, source, label: labelOf(own ?? g.label, inner, key), ...(columns ? { columns } : {}), ...(g.cell ? { cell: g.cell } : {}), children }];
     };
     if (!g.repeat) return one(scope, base);
@@ -221,7 +272,22 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
     return out;
   };
 
-  function nodes(children: readonly PanelNode[], scope: Scope, channel: number, parent: string, depth: number, used: readonly string[], home: NodePath): InstanceNode[] {
+  /** The ids of a group's own controls, inline or its template's. */
+  const childIds = (g: Group): string[] => {
+    const children = g.use === undefined ? (g.children ?? []) : panel.templates && Object.hasOwn(panel.templates, g.use) ? panel.templates[g.use]!.children : [];
+    return children.flatMap((n) => (isGroup(n) || n.id === undefined ? [] : [n.id]));
+  };
+
+  function nodes(
+    children: readonly PanelNode[],
+    scope: Scope,
+    channel: number,
+    parent: string,
+    depth: number,
+    used: readonly string[],
+    home: NodePath,
+    fields: Fields = {},
+  ): InstanceNode[] {
     if (depth > MAX_DEPTH) return (errors.push(`${parent}: groups are nested more than ${MAX_DEPTH} deep.`), []);
     const prefix = parent ? `${parent}/` : '';
     return children.flatMap((n, i): InstanceNode[] => {
@@ -234,7 +300,9 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       if (keys.has(key)) return (errors.push(`${key}: two controls under one id; the second is left out.`), []);
       if (!room()) return [];
       keys.add(key);
-      return [control(n, scope, channel, key, source)];
+      const own = n.id !== undefined && Object.hasOwn(fields, n.id) ? patched(n, fields[n.id]!) : n;
+      if (typeof own === 'string') errors.push(`${key}: ${own} The override is left out.`);
+      return [control(typeof own === 'string' ? n : own, scope, channel, key, source)];
     });
   }
 

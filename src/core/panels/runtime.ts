@@ -8,7 +8,8 @@
  * - What is received is not sent back, and a control being held is not moved by what arrives.
  * - A note bound to a control is on while the control's value is above 0; `silence` releases everything sounding.
  * - A control may be driven by a source the frontend offers (decision 014, `drive`): moved as a touch moves it, its
- *   messages carrying the time the frontend gave, at most one per binding per `interval`, and never while held.
+ *   messages carrying the time the frontend gave, at most one per binding per `interval`, and never while held. A
+ *   driven control with `at` is a cue: on at that value of the source, sending each binding at its 1 as it arrives.
  */
 import { controlChange14, parameterMessages, ParameterReader, readChannelMessage, writeChannelMessage } from '../messages';
 import { instantiate, type BoundMessage, type ControlInstance, type PanelInstance } from './instantiate';
@@ -239,7 +240,9 @@ export class PanelRuntime {
    * a control, each message carrying `time` (the frontend sends it stamped, ahead, as its notes). A binding sends only
    * when its number on the wire changes, and at most once per interval (`DriveOptions.interval`): a drive sooner moves
    * the control and sends nothing for that binding, and the next one past the interval sends where the control is then.
-   * A control being held is not moved, and takes the next drive once it is let go. A source not offered, or a value or
+   * A control being held is not moved, and takes the next drive once it is let go. A cue (`at`) is on while the
+   * value, rounded, is its own and off elsewhere, in the source's own units: arriving, it sends each binding at its 1
+   * (a note's on), whatever it sent before; leaving, it sends only a note's off. A source not offered, or a value or
    * a time that is no number, moves nothing.
    */
   drive(source: string, value: number, time: number): TimedMessage[] {
@@ -252,12 +255,20 @@ export class PanelRuntime {
     for (const control of driven.controls) {
       if (this.held.has(control.key)) continue;
       const was = this.value(control.key);
-      if (was.x !== x) (this.values.set(control.key, { ...was, x }), (moved = true));
+      // (a cue is on while the source, rounded, is at its value: arriving or leaving, what it sent before is forgotten, since another cue has had the wire)
+      const cue = control.at !== undefined;
+      const to = cue ? (Math.round(value) === control.at ? 1 : 0) : x;
+      const turned = cue && to !== was.x;
+      if (was.x !== to) (this.values.set(control.key, { ...was, x: to }), (moved = true));
       control.bindings.forEach((binding, i) => {
         const id = `${control.key}#${i}`;
+        if (cue && binding.kind !== 'note') {
+          if (turned) this.wire.delete(id);
+          if (to === 0) return;
+        }
         const last = this.drivenAt.get(id);
         if (last !== undefined && time >= last && time - last < this.interval - SLACK) return;
-        const sent = this.send(binding, id, x);
+        const sent = this.send(binding, id, to);
         if (!sent.length) return;
         this.drivenAt.set(id, time);
         for (const data of sent) out.push({ data, time });

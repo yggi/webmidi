@@ -1,7 +1,7 @@
 // Driven controls (yggi/webmidi#90, decision 014): a panel's control moved by a value the frontend gives, through its
 // bindings, stamped with the time given, at most once per binding per interval, never while a hand holds it.
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_ENERGY, EXAMPLE_MIXER, EXAMPLE_SECTION } from './examples';
+import { EXAMPLE_ENERGY, EXAMPLE_MIXER, EXAMPLE_SECTION, SECTION_PROGRAMS } from './examples';
 import { MAX_NUMBER, MAX_VALUE, instantiate } from './instantiate';
 import { withPanel, type PanelLibrary } from './library';
 import { BINDING_KINDS, readPanel, type BindingKind, type Panel, type PanelNode } from './model';
@@ -229,18 +229,74 @@ describe('the rate bound: one message per binding per interval', () => {
   });
 });
 
+describe('a cue: a driven control at a value', () => {
+  it('is on while the source, rounded, is at its value, sending each binding at its 1 as it arrives, and nothing as it leaves', () => {
+    const runtime = driven(
+      [
+        { type: 'button', id: 'a', drive: 's', at: 2, bind: [{ kind: 'program', range: [0, 7] }] },
+        { type: 'button', id: 'b', drive: 's', at: 3, bind: [{ kind: 'program', range: [0, 9] }] },
+      ],
+      { sources: [{ name: 's', range: [0, 10] }], interval: 0 },
+    );
+    expect(runtime.drive('s', 0, 0)).toEqual([]);
+    expect(runtime.drive('s', 2.4, 1)).toEqual([{ data: [0xc0, 7], time: 1 }]);
+    expect(runtime.drive('s', 1.6, 2)).toEqual([]);
+    expect(runtime.drive('s', 3, 3).map((m) => m.data)).toEqual([[0xc0, 9]]);
+    expect([runtime.value('a').x, runtime.value('b').x]).toEqual([0, 1]);
+    // back to a cue whose program the wire has had since: it sends it again, since another cue took the wire between
+    expect(runtime.drive('s', 2, 4).map((m) => m.data)).toEqual([[0xc0, 7]]);
+  });
+
+  it('a note bound to a cue is struck as it arrives and released as it leaves', () => {
+    const runtime = driven([{ type: 'button', id: 'a', drive: 's', at: 1, bind: [{ kind: 'note', number: 36, channel: 10 }] }], {
+      sources: [{ name: 's', range: [0, 4] }],
+      interval: 0,
+    });
+    expect(runtime.drive('s', 1, 0).map((m) => m.data)).toEqual([[0x99, 36, 127]]);
+    expect(runtime.drive('s', 1, 1)).toEqual([]);
+    expect(runtime.drive('s', 2, 2).map((m) => m.data)).toEqual([[0x89, 36, 0]]);
+  });
+
+  it('is held by a hand and bounded by the interval as any driven control; arriving within the interval, it sends at the next drive past it', () => {
+    const runtime = driven([{ type: 'button', id: 'a', drive: 's', at: 1, bind: [{ kind: 'program', range: [0, 5] }] }], {
+      sources: [{ name: 's', range: [0, 4] }],
+      interval: 1,
+    });
+    expect(runtime.drive('s', 1, 0).map((m) => m.data)).toEqual([[0xc0, 5]]);
+    expect(runtime.drive('s', 0, 0.2)).toEqual([]);
+    expect(runtime.drive('s', 1, 0.4)).toEqual([]);
+    expect(runtime.drive('s', 1, 1).map((m) => m.data)).toEqual([[0xc0, 5]]);
+    runtime.press('a');
+    expect(runtime.drive('s', 0, 3)).toEqual([]);
+    expect(runtime.value('a').x).toBe(1);
+  });
+});
+
 describe('the two guides it ships', () => {
-  it('energy: a fader on CC 14, each step of a bar’s glide from 0 to 1 sent as its value', () => {
+  it('energy: a fader on CC 74, each step of a bar’s glide from 0 to 1 sent as its value', () => {
     const runtime = new PanelRuntime(EXAMPLE_ENERGY, { sources: [{ name: 'energy', range: [0, 1] }], interval: 0 });
     const sent = Array.from({ length: 128 }, (_, k) => runtime.drive('energy', k / 127, k * 0.01));
-    expect(sent).toEqual(Array.from({ length: 128 }, (_, k) => [{ data: [0xb0, 14, k], time: k * 0.01 }]));
+    expect(sent).toEqual(Array.from({ length: 128 }, (_, k) => [{ data: [0xb0, 74, k], time: k * 0.01 }]));
     expect(runtime.panel.errors).toEqual([]);
   });
 
-  it('section cue: a knob on program, each of the twelve kinds its own program, sent once when the next section’s kind changes', () => {
+  it('section cue: twelve cues, each kind its program from the table, through the repeat’s overrides', () => {
     const runtime = new PanelRuntime(EXAMPLE_SECTION, { sources: [{ name: 'section', range: [0, 11] }] });
-    for (let kind = 0; kind < 12; kind++) expect(runtime.drive('section', kind, kind * 4)).toEqual([{ data: [0xc0, kind], time: kind * 4 }]);
+    expect(runtime.panel.errors).toEqual([]);
+    expect(runtime.panel.controls.map((c) => [c.key, c.at, c.bindings[0]!.hi])).toEqual(SECTION_PROGRAMS.map((p, kind) => [`kinds[${kind}]/cue`, kind, p]));
+    for (let kind = 0; kind < 12; kind++) expect(runtime.drive('section', kind, kind * 4)).toEqual([{ data: [0xc0, SECTION_PROGRAMS[kind]], time: kind * 4 }]);
     expect(runtime.drive('section', 11, 60)).toEqual([]);
+  });
+
+  it('section cue: from every kind to every other, exactly the one program change of the kind arrived at', () => {
+    let time = 0;
+    for (let from = 0; from < 12; from++)
+      for (let to = 0; to < 12; to++) {
+        if (from === to) continue;
+        const runtime = new PanelRuntime(EXAMPLE_SECTION, { sources: [{ name: 'section', range: [0, 11] }] });
+        runtime.drive('section', from, (time += 1));
+        expect([from, to, runtime.drive('section', to, (time += 1)).map((m) => m.data)]).toEqual([from, to, [[0xc0, SECTION_PROGRAMS[to]]]]);
+      }
   });
 });
 
@@ -255,8 +311,8 @@ describe('PanelRack drives every panel active', () => {
       interval: 0,
     });
     rack.sync(['mixer', 'energy', 'section'], library);
-    expect(rack.drive('energy', 1, 2)).toEqual([{ panel: 'energy', data: [0xb0, 14, 127], time: 2 }]);
-    expect(rack.drive('section', 3, 2)).toEqual([{ panel: 'section', data: [0xc0, 3], time: 2 }]);
+    expect(rack.drive('energy', 1, 2)).toEqual([{ panel: 'energy', data: [0xb0, 74, 127], time: 2 }]);
+    expect(rack.drive('section', 7, 2)).toEqual([{ panel: 'section', data: [0xc0, 9], time: 2 }]);
     expect(rack.drive('bar', 3, 2)).toEqual([]);
   });
 });

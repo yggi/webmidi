@@ -85,26 +85,38 @@ export const EXAMPLE_PLAY: Panel = {
 
 /**
  * A guide (decision 014): the band's energy as one controller, a fader driven by the source `energy` (0 … 1 in Jambot)
- * and bound to CC 14, a controller the MIDI specification leaves undefined, so it changes nothing on a device until a
- * person maps it there (a filter, a send, a light). The frontend glides the value over the bar, so nothing jumps.
+ * and bound to CC 74, brightness, which most synths map to the filter's cutoff, so the band's intensity opens the filter
+ * on any device the row is crossed to. The frontend glides the value over the bar, so nothing jumps.
  */
 export const EXAMPLE_ENERGY: Panel = {
   id: 'energy',
   name: 'Energy guide',
-  children: [{ type: 'fader', id: 'energy', label: 'Energy', drive: 'energy', bind: [{ kind: 'cc', number: 14 }] }],
+  children: [{ type: 'fader', id: 'energy', label: 'Energy', drive: 'energy', bind: [{ kind: 'cc', number: 74 }] }],
 };
 
-/** How many kinds of section the section cue sends a program for: Jambot's twelve, 0 … 11 (`SECTION_TYPES`). */
-const SECTION_KINDS = 12;
+/**
+ * The section cue's table (decision 014): the program each kind of section sends, by the kind's index (Jambot's twelve,
+ * `SECTION_TYPES`): the chain's six on programs 0 … 5, the six a song form adds on 8 … 13, a groovebox's second bank.
+ */
+export const SECTION_PROGRAMS: readonly number[] = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13];
 
 /**
- * A guide (decision 014): the next section's kind as a program change, a knob driven by the source `section` (the
- * kind's index, 0 … 11 in Jambot) and bound to `program` over 0 … 11, so kind n sends program n (shown as n + 1 on
- * most devices). The frontend drives it one bar before each section starts, since a groovebox queues a pattern change
- * to the end of the pattern playing; an offset of programs is the binding's range, changed in the editor.
+ * A guide (decision 014): the next section's kind as a program change, through a table. A group repeated over `kind`
+ * 0 … 11 holds one cue for each, a button driven by the source `section` (the kind's index in Jambot) `at` its kind and
+ * bound to `program`; each instance's override sets the program its kind sends (`cue.bind[0].range[1]`), so the table
+ * is data, edited per kind. The frontend drives it one bar before each section starts, since a groovebox queues a
+ * pattern change to the end of the pattern playing.
  */
 export const EXAMPLE_SECTION: Panel = {
   id: 'section',
   name: 'Section cue',
-  children: [{ type: 'knob', id: 'section', label: 'Section', drive: 'section', bind: [{ kind: 'program', range: [0, SECTION_KINDS - 1] }] }],
+  children: [
+    {
+      group: 'kinds',
+      label: '{kind}',
+      repeat: { name: 'kind', from: 0, to: SECTION_PROGRAMS.length - 1 },
+      overrides: Object.fromEntries(SECTION_PROGRAMS.map((program, kind) => [String(kind), { fields: { 'cue.bind[0].range[1]': program } }])),
+      children: [{ type: 'button', id: 'cue', label: 'Cue', drive: 'section', at: 'kind', bind: [{ kind: 'program', range: [0, 'kind'] }] }],
+    },
+  ],
 };

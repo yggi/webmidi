@@ -360,8 +360,11 @@ export function setOverride(panel: Panel, path: NodePath, value: number, label: 
   return updateNode(panel, path, (n) => {
     if (!isGroup(n)) return n;
     const { overrides, ...rest } = n;
-    const { [at]: _old, ...others } = overrides ?? {};
-    const next = label.trim() === '' ? others : { ...others, [at]: { label } };
+    const { [at]: old, ...others } = overrides ?? {};
+    // (the numbers an override sets stay when its label is set or cleared)
+    const kept = old?.fields ? { fields: old.fields } : {};
+    const one = label.trim() === '' ? kept : { label, ...kept };
+    const next = Object.keys(one).length ? { ...others, [at]: one } : others;
     return Object.keys(next).length ? { ...rest, overrides: next } : rest;
   });
 }

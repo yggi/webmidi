@@ -81,7 +81,9 @@ export declare class PanelRuntime {
      * a control, each message carrying `time` (the frontend sends it stamped, ahead, as its notes). A binding sends only
      * when its number on the wire changes, and at most once per interval (`DriveOptions.interval`): a drive sooner moves
      * the control and sends nothing for that binding, and the next one past the interval sends where the control is then.
-     * A control being held is not moved, and takes the next drive once it is let go. A source not offered, or a value or
+     * A control being held is not moved, and takes the next drive once it is let go. A cue (`at`) is on while the
+     * value, rounded, is its own and off elsewhere, in the source's own units: arriving, it sends each binding at its 1
+     * (a note's on), whatever it sent before; leaving, it sends only a note's off. A source not offered, or a value or
      * a time that is no number, moves nothing.
      */
     drive(source: string, value: number, time: number): TimedMessage[];
