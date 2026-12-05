@@ -27,6 +27,8 @@ export * from './sysex';
 // Setups: device profiles, named setups and their routes, the book that keeps them, and the frontends' stores migrated.
 export * from './setups';
 export * from './forward';
+// Bridges: a port the frontend carries between players (decision 013).
+export * from './bridges';
 export * from './plays';
 export * from './input-kinds';
 export * from './setup-ports';

@@ -15,6 +15,11 @@
    * or another panel's row crossed on or off. Panels not active are chips beside the devices, and a panel's head calls
    * `onpanel`.
    *
+   * Bridges (decision 013), where the frontend gives them (`bridges`): each bridge the setup offers is a column like an
+   * output's, crossed by any row but a bridge taken (that would loop); each bridge it takes is a row like an input's,
+   * said "not offered now" while no one offers it; a bridge offered by another player and not taken is a chip that
+   * takes it, and "Offer an output…" names a new one. A bridge's × gives it up, with its routes.
+   *
    * The matrix holds the patch and nothing of a device's settings: an output's head opens its details in a dialog
    * (`DeviceDialog`: its port, its profile, each drum's note where a kit is routed to it, its channels), unless the
    * frontend takes the head itself (`onselect`). A kit's members are therefore not rows here. It takes the book and
@@ -47,6 +52,14 @@
     panelKey,
     panelsOf,
     withPanelActive,
+    bridgeInKey,
+    bridgeOf,
+    bridgeOutKey,
+    bridgesOf,
+    isBridgeInKey,
+    isBridgeOutKey,
+    MAX_BRIDGE_NAME,
+    withBridge,
     profileOf,
     withClock,
     withCrossing,
@@ -99,6 +112,11 @@
     panels?: readonly { readonly id: string; readonly name: string }[];
     /** A panel's head pressed, by its id: the frontend shows it to play. */
     onpanel?: (id: string) => void;
+    /**
+     * Bridges here (decision 013): the bridges other players offer now, by name (`offered`), and whether a bridge taken
+     * has a Plays choice under `heardBy` (`plays`; none by default). None: no bridges here, and none drawn.
+     */
+    bridges?: { readonly offered: readonly string[]; readonly plays?: boolean } | null;
     onchange: (book: SetupBook) => void;
     /**
      * An output's head pressed, by key: the frontend shows its details itself (and may mark it with `selected`). Left
@@ -134,6 +152,7 @@
     builtIn = null,
     panels = [],
     onpanel,
+    bridges = null,
     onchange,
     onselect,
     ontest,
@@ -175,14 +194,46 @@
       ...(i === 0 ? { group: true } : {}),
     })),
   );
-  /** A row with a Plays choice of its own: an input's, and a panel's. */
-  const hasPlays = (r: MatrixRow) => r.kind === 'input' || r.kind === 'panel';
-  /** A row routed by the setup whatever the frontend routes: an input's, a panel's. */
-  const free = (r: MatrixRow) => r.kind === 'input' || r.kind === 'panel';
+  /** The bridges the setup offers, each a column (decision 013); none where the frontend has no bridges. */
+  const offers = $derived(bridges ? bridgesOf(setup, 'out').map((name) => ({ name, key: bridgeOutKey(name) })) : []);
+  /** The bridges the setup takes, each a row, said so while no one offers it. */
+  const bridgeRows = $derived(
+    bridges
+      ? bridgesOf(setup, 'in').map((name, i): MatrixRow => ({
+          id: bridgeInKey(name),
+          label: name,
+          kind: 'bridge',
+          ...(bridges.offered.includes(name) ? {} : { sub: 'not offered now' }),
+          ...(i === 0 ? { group: true } : {}),
+        }))
+      : [],
+  );
+  /** The bridges other players offer that the setup doesn't take: chips that take them. */
+  const untaken = $derived(bridges ? bridges.offered.filter((name, i, all) => all.indexOf(name) === i && !bridgesOf(setup, 'in').includes(name)) : []);
+  /** The name of a bridge being offered, while its field is open. */
+  let naming: string | null = $state(null);
+  const nameProblem = (name: string) =>
+    !name.trim()
+      ? 'Name it'
+      : name.trim().length > MAX_BRIDGE_NAME
+        ? `At most ${MAX_BRIDGE_NAME} characters`
+        : bridgesOf(setup, 'out').includes(name.trim())
+          ? 'Already offered'
+          : null;
+  function offer() {
+    if (naming === null || nameProblem(naming)) return;
+    const next = withBridge(book, 'out', naming, true);
+    naming = null;
+    onchange(next);
+  }
+  /** A row with a Plays choice of its own: an input's, a panel's, and a bridge taken's where the frontend offers it. */
+  const hasPlays = (r: MatrixRow) => r.kind === 'input' || r.kind === 'panel' || (r.kind === 'bridge' && !!bridges?.plays);
+  /** A row routed by the setup whatever the frontend routes: an input's, a panel's, a bridge taken's. */
+  const free = (r: MatrixRow) => r.kind === 'input' || r.kind === 'panel' || r.kind === 'bridge';
   const empties = $derived(rows.filter((r) => r.kind === 'empty').length);
   /** The rows drawn, each id once: a keyed list with an id twice throws, and stops the page redrawing. */
   const shown = $derived(
-    [...rows.filter((r) => r.kind !== 'member' && (showEmpty || r.kind !== 'empty')), ...panelRows, ...inputRows(inputs, routes, setup.plays)].filter(
+    [...rows.filter((r) => r.kind !== 'member' && (showEmpty || r.kind !== 'empty')), ...panelRows, ...bridgeRows, ...inputRows(inputs, routes, setup.plays)].filter(
       (r, i, all) => all.findIndex((x) => x.id === r.id) === i,
     ),
   );
@@ -207,9 +258,9 @@
   const playable = $derived(rows.filter((r) => r.playable ?? (r.kind === 'voice' || r.kind === 'kit')));
   /** Inputs plugged in with no choice of their own, which a preset would fill in. */
   const unassigned = $derived(inputs.filter((p) => !Object.hasOwn(setup.plays, inputRow(p))));
-  /** An input row's Plays value: its own choice (a row as the row it finds here), else '' (as every input's), else none; a panel's, its own, else none. */
+  /** An input row's Plays value: its own choice (a row as the row it finds here), else '' (as every input's), else none; a panel's and a bridge's, its own, else none. */
   function playsValue(row: string): string {
-    if (isPanelKey(row) && !Object.hasOwn(setup.plays, row)) return 'none';
+    if ((isPanelKey(row) || isBridgeInKey(row)) && !Object.hasOwn(setup.plays, row)) return 'none';
     if (row !== ANY_INPUT && !Object.hasOwn(setup.plays, row)) return Object.hasOwn(setup.plays, ANY_INPUT) ? '' : 'none';
     const played = playsOf(book, row, playable);
     return played === null ? 'none' : played;
@@ -237,7 +288,14 @@
   function remove(key: string) {
     removing = null;
     if (detail === key) detail = null;
-    onchange(isPanelKey(key) ? withPanelActive(book, key.slice('panel:'.length), false) : removeOutput(book, key));
+    const bridge = bridgeOf(key);
+    onchange(
+      isPanelKey(key)
+        ? withPanelActive(book, key.slice('panel:'.length), false)
+        : bridge !== null
+          ? withBridge(book, isBridgeOutKey(key) ? 'out' : 'in', bridge, false)
+          : removeOutput(book, key),
+    );
   }
   /** An output's × pressed: out at once when nothing is routed to it (it is back among the devices to add), asked about first when routes would go with it. */
   const askRemove = (key: string) => (routedAnywhere(key) ? (removing = key) : remove(key));
@@ -325,8 +383,8 @@
 {/snippet}
 
 <div class="wm-matrix">
-  {#if !locked && (spare.length || (builtIn && !hasBuiltIn(setup)) || idle.length)}
-    <div class="tray" role="group" aria-label="Not in this setup: devices plugged in, and panels">
+  {#if !locked && (spare.length || (builtIn && !hasBuiltIn(setup)) || idle.length || bridges)}
+    <div class="tray" role="group" aria-label="Not in this setup: devices plugged in, panels and bridges">
       {#if spare.length || (builtIn && !hasBuiltIn(setup))}<span class="tray-label">Plugged in</span>{/if}
       {#each spare as p (p.id)}
         <button type="button" class="dev" title="Add {portLabel(p)} to the patch" onclick={() => add(p)}>+ {portLabel(p)}</button>
@@ -338,9 +396,32 @@
       {#each idle as p (p.id)}
         <button type="button" class="dev panel" title="Add the panel {p.name} to the patch" onclick={() => onchange(withPanelActive(book, p.id, true))}>+ {p.name}</button>
       {/each}
+      {#if bridges}
+        <span class="tray-label">Bridges</span>
+        {#each untaken as name (name)}
+          <button type="button" class="dev bridge" title="Take the bridge {name}: a row to route" onclick={() => onchange(withBridge(book, 'in', name, true))}>+ {name}</button>
+        {/each}
+        {#if naming === null}
+          <button type="button" class="dev bridge out" title="Offer an output to the other players: a column to route into" onclick={() => (naming = '')}>Offer an output…</button>
+        {:else}
+          {@const problem = nameProblem(naming)}
+          <span class="naming" role="group" aria-label="Offer an output">
+            <input
+              type="text"
+              aria-label="The bridge’s name"
+              placeholder="Its name"
+              maxlength={MAX_BRIDGE_NAME + 1}
+              bind:value={naming}
+              onkeydown={(e) => (e.key === 'Enter' ? offer() : e.key === 'Escape' ? (naming = null) : undefined)}
+            />
+            <button type="button" disabled={problem !== null} title={problem ?? 'Offer it'} onclick={offer}>Offer</button>
+            <button type="button" onclick={() => (naming = null)}>Cancel</button>
+          </span>
+        {/if}
+      {/if}
     </div>
   {/if}
-  {#if !columns.length && !active.length}
+  {#if !columns.length && !active.length && !offers.length}
     <p class="nothing" role="status">{nothing}</p>
   {/if}
   <div class="scroll">
@@ -417,6 +498,31 @@
               {/if}
             </th>
           {/each}
+          {#each offers as b (b.key)}
+            <th scope="col">
+              {#if removing === b.key}
+                <div class="col asking" role="group" aria-label="Withdraw the bridge {b.name}?">
+                  <span class="slot">BRIDGE OUT</span>
+                  <span class="name">Withdraw, with its routes?</span>
+                  <span class="ask">
+                    <button type="button" class="danger" onclick={() => remove(b.key)}>Withdraw</button>
+                    <button type="button" onclick={() => (removing = null)}>Keep</button>
+                  </span>
+                </div>
+              {:else}
+                <span class="pin">
+                  <span class="col ofbridge">
+                    <span class="top"><span class="led square on" aria-hidden="true"></span><span class="slot">BRIDGE OUT</span></span>
+                    <span class="name" title={b.name}>{b.name}</span>
+                    <span class="facts"><span class="tag">Offered</span></span>
+                  </span>
+                  {#if !locked}
+                    <button type="button" class="x" aria-label="Withdraw the bridge {b.name}" title="Stop offering it" onclick={() => askRemove(b.key)}>×</button>
+                  {/if}
+                </span>
+              {/if}
+            </th>
+          {/each}
         </tr>
       </thead>
       <tbody>
@@ -436,6 +542,7 @@
               </td>
             {/each}
             {#each active as p (p.key)}<td class="topanel"></td>{/each}
+            {#each offers as b (b.key)}<td class="tobridge"><span class="via" title="A bridge carries no clock">—</span></td>{/each}
           </tr>
         {/if}
         {#each shown as row (row.id)}
@@ -443,13 +550,23 @@
             <th scope="row">
               <span class="rowname">
                 <span class="title"
-                  >{#if row.kind === 'input'}<span class="sub in">IN</span>{:else if row.kind === 'panel'}<span class="sub in pn">PANEL</span>{/if}<span class="label"
-                    >{row.label}</span
-                  ></span
+                  >{#if row.kind === 'input'}<span class="sub in">IN</span>{:else if row.kind === 'panel'}<span class="sub in pn">PANEL</span>{:else if row.kind === 'bridge'}<span
+                      class="sub in br">BRIDGE</span
+                    >{/if}<span class="label">{row.label}</span></span
                 >
-                {#if row.sub || (hasPlays(row) && heardBy)}
+                {#if row.sub || (hasPlays(row) && heardBy) || row.kind === 'bridge'}
                   <span class="tags">
                     {#if row.sub}<span class="sub">{row.sub}</span>{/if}
+                    {#if row.kind === 'bridge' && !locked}
+                      {#if removing === row.id}
+                        <span class="ask" role="group" aria-label="Give up the bridge {row.label}?">
+                          <button type="button" class="danger" onclick={() => remove(row.id)}>Give up, with its routes</button>
+                          <button type="button" onclick={() => (removing = null)}>Keep</button>
+                        </span>
+                      {:else}
+                        <button type="button" class="x row-x" aria-label="Give up the bridge {row.label}" title="Stop taking it" onclick={() => askRemove(row.id)}>×</button>
+                      {/if}
+                    {/if}
                     {#if hasPlays(row) && heardBy}
                       {@const value = playsValue(row.id)}
                       <select
@@ -476,7 +593,7 @@
               {@const value = crossing(row.id, o.key)}
               <td class:here={isBuiltIn(o)}>
                 {#if isBuiltIn(o)}
-                  {#if (row.kind === 'input' || (row.kind === 'panel' && heardBy)) && !builtIn?.direct}
+                  {#if (row.kind === 'input' || ((row.kind === 'panel' || row.kind === 'bridge') && hasPlays(row) && heardBy)) && !builtIn?.direct}
                     <span class="via" title="An input plays here through the row it plays">{viaText(row.id)}</span>
                   {:else if audible(row) || (builtIn?.direct && free(row))}
                     {#if builtIn?.rows !== false}
@@ -494,8 +611,8 @@
                         {#if value !== undefined}<span class="chip on">ON</span>{:else}<span class="hole"></span>{/if}
                       </span>
                     {/if}
-                  {:else if row.kind === 'panel'}
-                    <span class="via" title="A panel sends MIDI: route it to an output">—</span>
+                  {:else if row.kind === 'panel' || row.kind === 'bridge'}
+                    <span class="via" title="A {row.kind} sends MIDI: route it to an output">—</span>
                   {:else if row.kind !== 'empty'}
                     <span class="via" title="Heard here through the part it plays">—</span>
                   {/if}
@@ -543,6 +660,35 @@
                     onclick={() => onchange(withCrossing(book, context, row.id, p.key, value === undefined ? AS_PLAYED : undefined))}
                   >
                     {#if value !== undefined}<span class="chip on">ON</span>{:else}<span class="hole"></span>{/if}
+                  </button>
+                {/if}
+              </td>
+            {/each}
+            {#each offers as b (b.key)}
+              {@const value = crossing(row.id, b.key)}
+              {@const chip = value === undefined ? null : crossingText(value)}
+              {@const words = value === undefined ? 'not sent' : crossingWords(value)}
+              <td class="tobridge">
+                {#if row.kind === 'bridge'}
+                  <span class="via" title="A bridge taken isn’t sent on to a bridge offered: it would loop">—</span>
+                {:else if row.kind === 'empty'}
+                  <!-- (a seat no part sits in sends nothing) -->
+                {:else if locked && !free(row)}
+                  <span class="jack" aria-label="{row.label} to the bridge {b.name}: {words}">
+                    {#if chip}<span class="chip" class:keep={value === AS_PLAYED} title={words} style:--h={channelHue(channelsOf(value ?? 1)[0] ?? 1)}>{chip}</span>{:else}<span
+                        class="hole"
+                      ></span>{/if}
+                  </span>
+                {:else}
+                  <button
+                    type="button"
+                    class="jack"
+                    aria-label="{row.label} to the bridge {b.name}: {words}"
+                    onclick={(e) => (picking = { row, key: b.key, name: b.name, anchor: e.currentTarget.getBoundingClientRect() })}
+                  >
+                    {#if chip}
+                      <span class="chip" class:keep={value === AS_PLAYED} title={words} style:--h={channelHue(channelsOf(value ?? 1)[0] ?? 1)}>{chip}</span>
+                    {:else}<span class="hole"></span>{/if}
                   </button>
                 {/if}
               </td>
@@ -696,6 +842,43 @@
   .sub.in.pn {
     background: color-mix(in oklab, var(--_accent) 14%, transparent);
     color: var(--_accent);
+  }
+  /* a bridge is no device either: the other players' colour, its warn hue */
+  .dev.bridge::before,
+  .col.ofbridge .led.square {
+    border-radius: 2px;
+    background: var(--_warn);
+  }
+  .dev.bridge.out::before {
+    background: transparent;
+    border: 1px solid var(--_warn);
+  }
+  .col.ofbridge {
+    border-color: color-mix(in oklab, var(--_warn) 30%, var(--_line));
+  }
+  .sub.in.br {
+    background: color-mix(in oklab, var(--_warn) 14%, transparent);
+    color: var(--_warn);
+  }
+  td.tobridge {
+    background: linear-gradient(var(--_row, transparent), var(--_row, transparent)), color-mix(in oklab, var(--_warn) 3%, transparent);
+  }
+  .naming {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .naming input {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--_line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--_text);
+    font: 13px/1 var(--wm-font, system-ui, sans-serif);
+  }
+  .x.row-x {
+    position: static;
   }
   td.topanel {
     background: linear-gradient(var(--_row, transparent), var(--_row, transparent)), color-mix(in oklab, var(--_accent) 3%, transparent);

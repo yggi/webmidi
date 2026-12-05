@@ -22,6 +22,10 @@ import {
   panelKey,
   panelsOf,
   withPanelActive,
+  bridgeInKey,
+  bridgeOutKey,
+  bridgesOf,
+  withBridge,
   profileOf,
   renameSetup,
   saveAs,
@@ -1010,6 +1014,103 @@ describe('PatchMatrix', () => {
     flushSync();
     expect([builtInHears(props.book, 'piece:a', inputRow(keystep)), builtInHears(props.book, 'piece:a', panelKey('mixer'))]).toEqual([true, true]);
     expect([rowCells('KeyStep 37')[0], rowCells('Mixer')[0]]).toEqual(['ON', 'ON']);
+  });
+
+  it('draws the bridges offered as columns and those taken as rows, a bridge taken never crossing one offered (decision 013)', () => {
+    const book = withBridge(withBridge(home(), 'out', 'My lead', true), 'in', 'Ana’s keys', true);
+    const { props } = matrix(book, { bridges: { offered: ['Ana’s keys', 'Ben’s pads'] } });
+    expect(all('thead .slot').map((n) => n.textContent)).toEqual(['OUT 1', 'OUT 2', 'BRIDGE OUT']);
+    expect(all('tbody th .label').map((n) => n.textContent)).toEqual(['Clock', '&lead', '&pad', 'Kit', 'Ana’s keys', 'KeyStep 37']);
+    expect(all('.tray .dev.bridge').map((b) => b.textContent)).toEqual(['+ Ben’s pads', 'Offer an output…']);
+    // no clock over a bridge, and a bridge taken is never sent on to one offered (it would loop); every other row crosses it
+    expect([rowCells('Clock'), rowCells('Ana’s keys'), rowCells('&lead'), rowCells('KeyStep 37')]).toEqual([
+      ['·', '·', '—'],
+      ['·', '·', '—'],
+      ['·', '1', '·'],
+      ['·', '·', '·'],
+    ]);
+    expect(jack('Ana’s keys', 'the bridge My lead')).toBeUndefined();
+    jack('&lead', 'the bridge My lead').click();
+    flushSync();
+    pad(3);
+    jack('Ana’s keys', 'Circuit Tracks').click();
+    flushSync();
+    click('= As played');
+    expect([crossingOf(props.book, 'piece:a', 'lead', bridgeOutKey('My lead')), crossingOf(props.book, 'piece:a', bridgeInKey('Ana’s keys'), 'o1')]).toEqual([3, AS_PLAYED]);
+    // a bridge offered elsewhere is a chip that takes it; one taken that no one offers now is said so
+    click('+ Ben’s pads');
+    expect(bridgesOf(activeSetup(props.book), 'in')).toEqual(['Ana’s keys', 'Ben’s pads']);
+    (props as Record<string, unknown>).bridges = { offered: ['Ben’s pads'] };
+    flushSync();
+    expect(
+      all('tbody tr')
+        .find((r) => r.textContent?.includes('Ana’s keys'))!
+        .querySelector('.sub:not(.in)')!.textContent,
+    ).toBe('not offered now');
+  });
+
+  it('offers an output by a name typed, refusing none, one too long and one offered already', () => {
+    const { props } = matrix(home(), { bridges: { offered: [] } });
+    click('Offer an output…');
+    const field = one<HTMLInputElement>('[aria-label="The bridge’s name"]');
+    const offer = () => all('.naming button').find((b) => b.textContent === 'Offer') as HTMLButtonElement;
+    expect(offer().disabled).toBe(true);
+    for (const [name, refused] of [
+      ['   ', true],
+      ['x'.repeat(65), true],
+      [' My lead ', false],
+    ] as const) {
+      field.value = name;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      expect([name, offer().disabled]).toEqual([name, refused]);
+    }
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    flushSync();
+    expect(bridgesOf(activeSetup(props.book), 'out')).toEqual(['My lead']);
+    click('Offer an output…');
+    const again = one<HTMLInputElement>('[aria-label="The bridge’s name"]');
+    again.value = 'My lead';
+    again.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    expect([offer().disabled, offer().title]).toEqual([true, 'Already offered']);
+    again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flushSync();
+    expect(one('.naming')).toBeNull();
+  });
+
+  it('withdraws a bridge offered and gives up one taken, asking first when routes go with it', () => {
+    let book = withBridge(withBridge(home(), 'out', 'My lead', true), 'in', 'Ana’s keys', true);
+    book = withCrossing(book, 'piece:a', 'lead', bridgeOutKey('My lead'), 1);
+    const { props } = matrix(book, { bridges: { offered: ['Ana’s keys'] } });
+    one<HTMLButtonElement>('[aria-label="Give up the bridge Ana’s keys"]').click();
+    flushSync();
+    expect(bridgesOf(activeSetup(props.book), 'in')).toEqual([]);
+    one<HTMLButtonElement>('[aria-label="Withdraw the bridge My lead"]').click();
+    flushSync();
+    expect(one('[role=group][aria-label^="Withdraw"]').getAttribute('aria-label')).toBe('Withdraw the bridge My lead?');
+    click('Withdraw');
+    expect([bridgesOf(activeSetup(props.book), 'out'), crossingOf(props.book, 'piece:a', 'lead', bridgeOutKey('My lead'))]).toEqual([[], undefined]);
+  });
+
+  it('a bridge taken has a Plays choice only where the frontend offers one; a frontend with no bridges draws none', () => {
+    const book = withBridge(withBridge(home(), 'out', 'My lead', true), 'in', 'Ana’s keys', true);
+    const { props } = matrix(book, { bridges: { offered: ['Ana’s keys'] } });
+    const plays = () =>
+      all('tbody tr')
+        .find((r) => r.textContent?.includes('Ana’s keys'))!
+        .querySelector('select.plays') as HTMLSelectElement | null;
+    expect(plays()).toBeNull();
+    (props as Record<string, unknown>).bridges = { offered: ['Ana’s keys'], plays: true };
+    flushSync();
+    expect(plays()!.value).toBe('none');
+    change(plays()!, 'lead');
+    expect(activeSetup(props.book).plays[bridgeInKey('Ana’s keys')]).toEqual({ row: 'lead' });
+    (props as Record<string, unknown>).bridges = undefined;
+    flushSync();
+    expect(all('thead .slot').map((n) => n.textContent)).toEqual(['OUT 1', 'OUT 2']);
+    expect(all('tbody th .label').map((n) => n.textContent)).toEqual(['Clock', '&lead', '&pad', 'Kit', 'KeyStep 37']);
+    expect(all('.tray .dev.bridge')).toEqual([]);
   });
 
   it('says of an active panel the library lacks that it is missing, its crossings kept; a frontend with no panels draws none', () => {
