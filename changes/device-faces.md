@@ -1,3 +1,4 @@
 ### Added
 - **Tabs at the left** (decision 015): a group's `tabs` may be `'left'`, the tabs in a column beside what they show (`aria-orientation="vertical"`), each an equal share of its height, as a device's group buttons stand beside its pads. `true` is as before. Nothing on the wire changes.
 - **A control with nothing to send is idle** (decision 015): in `PanelView` (not an editor's), a control other than a `label` with no binding, no note and no `drive` is drawn at half strength (class `idle`, `aria-disabled`) and its widget is inert, so a panel can draw a device's buttons that MIDI doesn't reach where they stand. Such a control sent nothing before either; nothing on the wire changes.
+- **A row of tabs wraps where its group stands** (decision 015): a tabbed group fills the row it is in (never narrower than the tab showing), and its tabs wrap at that width rather than widening the group to hold all of them in one line. Nothing on the wire changes.

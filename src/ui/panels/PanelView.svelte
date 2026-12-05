@@ -422,6 +422,16 @@
     flex-wrap: wrap;
     gap: 4px;
   }
+  /* a row of tabs takes the width its group has and wraps there, rather than widening the group to hold every tab;
+     the group fills the row it is in, and is never narrower than the tab it shows */
+  .group:has(> .tabbing:not(.side)) {
+    flex: 1 1 auto;
+    min-width: fit-content;
+  }
+  .tabbing:not(.side) > .tabs {
+    width: 0;
+    min-width: 100%;
+  }
   /* tabs in a column at the left, each as tall as an equal share of what they show beside */
   .tabbing.side {
     flex-direction: row;
