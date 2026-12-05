@@ -62,6 +62,18 @@ export interface Control {
   readonly value?: number;
   readonly cell?: Cell;
   readonly bind?: readonly Binding[];
+  /**
+   * The source that drives it, by name (decision 014): a value the frontend gives (`PanelRuntime.drive`), in place of a
+   * hand, moves it through its bindings as a touch does. A name, not webmidi's vocabulary: a source the frontend doesn't
+   * offer leaves the control still, and is said. A `button`, a `switch`, a `knob` or a `fader` can be driven.
+   */
+  readonly drive?: string;
+  /**
+   * With `drive`, the value of the source it answers to (decision 014): the control is a cue, on (1) while the source,
+   * rounded, is at this value and off (0) otherwise. Arriving, it sends each binding at its 1, whatever it sent before;
+   * leaving, it sends nothing but a note's off. One cue to a value makes a table: a group repeated over the values.
+   */
+  readonly at?: Num;
   /** A `keyboard`'s lowest and highest note (48 and 72 by default), a `pads`' notes in order; their channel is the group's. */
   readonly low?: number;
   readonly high?: number;
@@ -89,7 +101,7 @@ export interface Group {
    * What one instance of a repeated group has of its own, by its parameter's value (a whole number as written by
    * `String`). The reader keeps one only for a value the repeat produces, and at most `MAX_OVERRIDES` of them.
    */
-  readonly overrides?: Readonly<Record<string, { readonly label?: string }>>;
+  readonly overrides?: Readonly<Record<string, Override>>;
   /** Its children, inline: they see the scope the group stands in, and its parameter. */
   readonly children?: readonly PanelNode[];
   /** Or a template's, by name, `with` its parameters given (each read in the group's scope). `use` wins over `children`. */
@@ -98,6 +110,24 @@ export interface Group {
 }
 
 export type PanelNode = Control | Group;
+
+/**
+ * What one instance of a repeated group has of its own (decision 014 generalized it from a label): its label, and any
+ * number of a control among its children, by `OverridePath` (`"cue.bind[0].range[1]"`), each a number or an expression
+ * read in the instance's scope (its repeat's parameter among it).
+ */
+export interface Override {
+  readonly label?: string;
+  readonly fields?: Readonly<Record<string, Num>>;
+}
+
+/**
+ * A number of a control a group's override may set, the control named by its `id` among the group's own children: its
+ * `value`, `low`, `high`, `at`, or a binding's (by its place) `number`, `channel` or either end of its `range`.
+ */
+export const OVERRIDE_PATH = /^([A-Za-z_][A-Za-z0-9_]{0,31})\.(value|low|high|at|bind\[(\d{1,2})\]\.(number|channel|range\[([01])\]))$/;
+/** The most numbers one override sets. */
+export const MAX_OVERRIDE_FIELDS = 64;
 
 /** Children to be used by groups: they see the template's parameters and nothing else. */
 export interface Template {
@@ -182,6 +212,8 @@ function control(v: Record<string, unknown>): Control {
     value: typeof v.value === 'number' && v.value >= 0 && v.value <= 1 ? v.value : undefined,
     cell: cell(v.cell),
     bind: bind.length ? bind : undefined,
+    drive: name(v.drive),
+    at: num(v.at),
     low: isInt(v.low, 0, 127) ? v.low : undefined,
     high: isInt(v.high, 0, 127) ? v.high : undefined,
     notes: notes.length ? notes : undefined,
@@ -209,7 +241,13 @@ function overridesOf(v: unknown, repeat: Repeat): Group['overrides'] {
   const read = record(
     v,
     (k) => k.length <= MAX_TEXT && Number.isSafeInteger(Number(k)) && String(Number(k)) === k && (!reach || (Number(k) >= reach[0] && Number(k) <= reach[1])),
-    (o) => (isRecord(o) && text(o.label) !== undefined ? { label: text(o.label)! } : undefined),
+    (o) => {
+      if (!isRecord(o)) return undefined;
+      const fields = record(o.fields, (k) => OVERRIDE_PATH.test(k), num);
+      const kept = fields && Object.fromEntries(Object.entries(fields).slice(0, MAX_OVERRIDE_FIELDS));
+      const label = text(o.label);
+      return label === undefined && !kept ? undefined : { ...(label !== undefined ? { label } : {}), ...(kept ? { fields: kept } : {}) };
+    },
   );
   if (!read) return undefined;
   const lowest = Object.entries(read)
