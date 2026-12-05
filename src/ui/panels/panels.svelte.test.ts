@@ -275,6 +275,34 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
     ]);
   });
 
+  it('prints a control’s legend over its label, and colours a tab by its group’s tint (decision 015)', () => {
+    play({
+      id: 't',
+      name: 'T',
+      children: [
+        { type: 'button', id: 'tempo', label: 'Tempo', legend: 'Tap' },
+        {
+          group: 'tracks',
+          tabs: true,
+          children: [
+            { group: 's1', label: 'Synth 1', tint: '#8a63ff', children: [{ type: 'knob', id: 'k' }] },
+            { group: 's2', label: 'Synth 2', children: [{ type: 'knob', id: 'k' }] },
+          ],
+        },
+      ],
+    });
+    const tempo = one('.ctl.button');
+    expect([...tempo.querySelectorAll('.legend, .name')].map((e) => [e.className.split(' ')[0], e.textContent])).toEqual([
+      ['legend', 'Tap'],
+      ['name', 'Tempo'],
+    ]);
+    const tabs = all('[role=tab]');
+    expect(tabs.map((t) => [t.classList.contains('tinted'), t.getAttribute('style')])).toEqual([
+      [true, '--_face: #8a63ff;'],
+      [false, null],
+    ]);
+  });
+
   it('gives a control its size and tint, and a group its face, as style', () => {
     play(face);
     const ctl = one('.ctl.pads');

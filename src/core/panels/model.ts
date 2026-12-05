@@ -88,6 +88,8 @@ export interface Control {
   readonly tint?: string;
   readonly columns?: number;
   readonly labels?: readonly string[];
+  /** Small print above its label, as a device prints a control's second function over its name (`Tap` over Tempo); text only. */
+  readonly legend?: string;
 }
 
 /** A group repeated: once for each whole number `from` … `to`, as the parameter `name`. */
@@ -247,6 +249,7 @@ function control(v: Record<string, unknown>): Control {
     tint: tint(v.tint),
     columns: isInt(v.columns, 1, MAX_PAD_COLUMNS) ? v.columns : undefined,
     labels: labels.length ? labels : undefined,
+    legend: text(v.legend),
   });
 }
 

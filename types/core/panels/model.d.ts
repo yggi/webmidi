@@ -70,6 +70,8 @@ export interface Control {
     readonly tint?: string;
     readonly columns?: number;
     readonly labels?: readonly string[];
+    /** Small print above its label, as a device prints a control's second function over its name (`Tap` over Tempo); text only. */
+    readonly legend?: string;
 }
 /** A group repeated: once for each whole number `from` … `to`, as the parameter `name`. */
 export interface Repeat {

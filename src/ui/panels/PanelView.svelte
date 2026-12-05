@@ -195,6 +195,7 @@
         />
       {/if}
     </div>
+    {#if c.legend}<span class="legend">{c.legend}</span>{/if}
     {#if c.label}<span class="name" class:text={c.type === 'label'}>{c.label}</span>{/if}
     {#if (c.type === 'knob' || c.type === 'fader') && c.bindings.length}<span class="num" aria-hidden="true">{readout(c, v.x)}</span>{/if}
   </div>
@@ -222,8 +223,14 @@
         <div class="tabbing" class:side={n.tabs === 'left'}>
           <div class="tabs" role="tablist" aria-label={n.label || n.key} aria-orientation={n.tabs === 'left' ? 'vertical' : 'horizontal'}>
             {#each n.children as child (child.key)}
-              <button type="button" role="tab" class="tab" aria-selected={child.key === open} onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}
-                >{tabName(child)}</button
+              <button
+                type="button"
+                role="tab"
+                class="tab"
+                class:tinted={child.kind === 'group' && !!child.tint}
+                style={child.kind === 'group' && child.tint ? `--_face: ${child.tint};` : undefined}
+                aria-selected={child.key === open}
+                onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}>{tabName(child)}</button
               >
             {/each}
           </div>
@@ -463,6 +470,14 @@
     background: color-mix(in oklab, var(--_accent) 18%, var(--_panel));
     color: var(--_text);
   }
+  /* a tab whose group has a colour: underlined in it, filled with it when chosen, as a device's track buttons */
+  .tab.tinted {
+    border-bottom: 3px solid var(--_face);
+  }
+  .tab.tinted[aria-selected='true'] {
+    border-color: var(--_face);
+    background: color-mix(in oklab, var(--_face) 45%, var(--_panel));
+  }
   .tab:focus-visible {
     outline: 2px solid var(--_accent);
     outline-offset: 2px;
@@ -582,6 +597,15 @@
     white-space: nowrap;
   }
   /* a label on its own is text, as written */
+  /* a device's second function, printed small over the name */
+  .legend {
+    margin-bottom: -4px;
+    color: var(--_faint);
+    font: 600 8px/1 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
   .name.text {
     color: var(--_text);
     font: 600 14px/1.3 var(--wm-font, system-ui, sans-serif);

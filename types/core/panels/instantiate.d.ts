@@ -37,6 +37,8 @@ export interface ControlInstance {
     readonly tint?: string;
     readonly columns?: number;
     readonly labels?: readonly string[];
+    /** Small print above its label (a device's second function). */
+    readonly legend?: string;
 }
 export interface GroupInstance {
     readonly kind: 'group';

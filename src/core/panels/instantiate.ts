@@ -61,6 +61,8 @@ export interface ControlInstance {
   readonly tint?: string;
   readonly columns?: number;
   readonly labels?: readonly string[];
+  /** Small print above its label (a device's second function). */
+  readonly legend?: string;
 }
 
 export interface GroupInstance {
@@ -227,6 +229,7 @@ export function instantiate(panel: Panel, sources?: readonly string[]): PanelIns
       ...(c.tint !== undefined ? { tint: c.tint } : {}),
       ...(c.columns !== undefined ? { columns: c.columns } : {}),
       ...(c.labels && c.type === 'pads' ? { labels: c.labels.slice(0, notes.length) } : {}),
+      ...(c.legend ? { legend: c.legend } : {}),
     };
     controls.push(instance);
     return instance;

@@ -205,6 +205,11 @@ describe('how a panel looks (webmidi#95)', () => {
     expect(read({ group: 'g', tabs: 'right', children: [] })).toEqual({ group: 'g', children: [] });
   });
 
+  it('keeps a legend that is text, and drops one that isn’t (decision 015)', () => {
+    expect(read({ type: 'button', legend: 'Tap' })).toEqual({ type: 'button', legend: 'Tap' });
+    expect(read({ type: 'button', legend: 3 })).toEqual({ type: 'button' });
+  });
+
   it('keeps tabs at the left as written (decision 015)', () => {
     expect(read({ group: 'g', tabs: 'left', children: [] })).toEqual({ group: 'g', tabs: 'left', children: [] });
   });
