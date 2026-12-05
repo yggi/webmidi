@@ -89,6 +89,18 @@ export interface Setup {
      * (`@yggi/webmidi/panels`); one this names that the library lacks is shown as missing, its crossings kept.
      */
     readonly panels?: readonly string[];
+    /**
+     * The bridges this setup offers, by name, in order (decision 013): each a column of the matrix (`bridgeOutKey`), whose
+     * messages go to a callback the frontend gives in place of a port (`bridgePort`), and which the frontend's session
+     * carries to another player. No port, no profile, no clock: not an entry of `outputs`.
+     */
+    readonly bridgesOut?: readonly string[];
+    /**
+     * The bridges this setup takes, by the name they were offered under, in order (decision 013): each a row of the
+     * matrix (`bridgeInKey`), whose messages the frontend hands in, routed like an input's. Kept by name, as a port is
+     * (decision 006), so the setup finds a bridge again when it is offered in another session.
+     */
+    readonly bridgesIn?: readonly string[];
 }
 /** Everything kept: the device profiles, the setups (at least one) and which is in use. */
 export interface SetupBook {
@@ -171,7 +183,11 @@ export declare function overwrite(book: SetupBook): SetupBook;
 export declare function discard(book: SetupBook): SetupBook;
 /** A device's profile changed (by its port's name), each value clamped to what it may be. */
 export declare function withProfile(book: SetupBook, name: string, change: Partial<DeviceProfile>): SetupBook;
-/** A crossing of the setup in use set (a channel 1–16, a set of them, or `AS_PLAYED`: `crossingFrom`'s one spelling), or cleared (undefined, no channel in range). */
+/**
+ * A crossing of the setup in use set (a channel 1–16, a set of them, or `AS_PLAYED`: `crossingFrom`'s one spelling), or
+ * cleared (undefined, no channel in range). A bridge taken never crosses a bridge offered (`loops`, decision 013): the
+ * book as it is.
+ */
 export declare function withCrossing(book: SetupBook, context: string, row: string, output: string, value: Crossing | undefined): SetupBook;
 /** An output added to the setup in use, under a key of its own: its key, and the book. */
 export declare function addOutput(book: SetupBook, device?: PortOption): {
@@ -205,6 +221,35 @@ export declare const panelsOf: (setup: Setup) => readonly string[];
  * and those of its column in every other row. The book as it is when it already is so.
  */
 export declare function withPanelActive(book: SetupBook, id: string, on: boolean): SetupBook;
+/** The longest name a bridge is kept under (decision 013): a longer one is no bridge's. */
+export declare const MAX_BRIDGE_NAME = 64;
+/** A bridge's side: `'out'`, offered by this setup, a column; `'in'`, taken from another player, a row. */
+export type BridgeSide = 'in' | 'out';
+/** The row of a bridge taken, by the name it was offered under (decision 013): routed like an input's. */
+export declare const bridgeInKey: (name: string) => string;
+/** The column of a bridge offered, by its name (decision 013): rows cross it as they cross an output. */
+export declare const bridgeOutKey: (name: string) => string;
+/** Whether a row is a bridge taken. */
+export declare const isBridgeInKey: (key: string) => boolean;
+/** Whether a column is a bridge offered. */
+export declare const isBridgeOutKey: (key: string) => boolean;
+/** A bridge's name from its row's or its column's key, or null: the key is no bridge's. */
+export declare const bridgeOf: (key: string) => string | null;
+/**
+ * Whether a crossing would feed one player's bridge back to another (decision 013): a bridge taken (`bridge-in:`) never
+ * crosses a bridge offered (`bridge-out:`), since A → B → A would loop. `withCrossing` refuses it, `readBook` and
+ * `importSetup` drop it, and `forwardsOf` sends none.
+ */
+export declare const loops: (row: string, output: string) => boolean;
+/** The bridges a setup offers (`'out'`) or takes (`'in'`), by name, in order. */
+export declare const bridgesOf: (setup: Setup, side: BridgeSide) => readonly string[];
+/**
+ * A bridge offered (`'out'`) or taken (`'in'`) by the setup in use, last, by its name (trimmed; empty or longer than
+ * `MAX_BRIDGE_NAME`: the book as it is), or given up with its crossings in every context: an offer's column in every
+ * row, a bridge taken its row and its Plays choice. The book as it is when it already is so. The notes held through a
+ * bridge taken are the frontend's to release when it goes (`BridgeNotes.gone`).
+ */
+export declare function withBridge(book: SetupBook, side: BridgeSide, name: string, on: boolean): SetupBook;
 /** Whether an output of the setup in use is sent clock. */
 export declare const sendsClock: (book: SetupBook, key: string) => boolean;
 /**
