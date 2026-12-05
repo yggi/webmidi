@@ -597,14 +597,22 @@
     white-space: nowrap;
   }
   /* a label on its own is text, as written */
-  /* a device's second function, printed small over the name */
+  /* a device's second function, printed small at the top of its widget, as on a device's key: it takes no room of its own, so a row stays in line */
+  .ctl:has(> .legend) {
+    position: relative;
+  }
   .legend {
-    margin-bottom: -4px;
-    color: var(--_faint);
-    font: 600 8px/1 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    pointer-events: none;
+    color: var(--_muted);
+    font: 600 8px/1.15 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    white-space: nowrap;
+    padding: 0 3px;
   }
   .name.text {
     color: var(--_text);

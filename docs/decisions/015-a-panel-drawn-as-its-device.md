@@ -23,7 +23,7 @@ And a frontend couldn't fit a panel to its own look and to a touch screen: the c
 - **A group's `tint`**: its face, mixed into the panel's colour (28 %) so its text still reads in a light or a dark theme.
 - **Two tokens for the frontend**: `--wm-radius`, a scale of every widget's corners (0 square, 1 as before; a knob stays round), and `--wm-key-width`, a white key's width, which wins over the unit, so a touch screen's keys can be 44 px with the knobs as they are.
 - **A control with nothing to send is idle**: a button, switch, knob, fader or pad with no binding, no note and nothing driving it is drawn at half strength and inert (it takes no press or key), so a device's controls that MIDI doesn't reach stand where they stand, seen not played; an editor draws and chooses it as any (added 2026-12-05).
-- **A control's legend** is small print above its label, text only, as a device prints a control's second function over its name (the Circuit Tracks' `Tap` over Tempo); the editor doesn't edit it yet (added 2026-12-05).
+- **A control's legend** is small print at the top of its widget, taking no room of its own, text only, as a device prints a control's second function over its name (the Circuit Tracks' `Tap` over Tempo); the editor doesn't edit it yet (added 2026-12-05).
 - Nothing on the wire changes: what a control sends is its bindings' and notes', as before.
 
 ## Consequences
