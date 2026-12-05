@@ -431,6 +431,16 @@
   .cells.tabbed[hidden] {
     display: none;
   }
+  /* the group a tab shows: its tab names it, so it has no heading or frame of its own */
+  .cells.tabbed > .group {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .cells.tabbed > .group > h4 {
+    display: none;
+  }
   /* a group's children take its whole height, so a fader in a row is as tall as the tallest group beside it */
   .group > .cells {
     flex: 1;
@@ -465,6 +475,10 @@
     width: calc(var(--wm-key-width, var(--_unit) * 0.5) * var(--whites));
     max-width: 100%;
     align-self: end;
+  }
+  /* in a strip, one under another, it stands in the middle as the rest do, not at the strip's end */
+  .cells.strip > .ctl.keyboard {
+    align-self: center;
   }
   /* the widget itself: no box of its own, so the control lays out as if it weren't there */
   .widget {
