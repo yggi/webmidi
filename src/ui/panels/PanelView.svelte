@@ -7,7 +7,9 @@
    * screen (an iPhone). Leaving it, or taking it off the page, releases every note it holds.
    *
    * Layout: a group with no `columns` is a row, one with `columns: 1` a strip (its fader as tall as the panel), any
-   * other a grid; a child's `cell` places it. What the panel couldn't resolve is said under its name.
+   * other a grid; a child's `cell` places it. A group with `tabs` shows one child at a time, a tab for each, the others
+   * hidden, not taken away: a note held on one is released as on any (webmidi#95). A control's `size` scales its unit
+   * and its `tint` colours it; a group's tint is its face. What the panel couldn't resolve is said under its name.
    */
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
   import { repeatValueOf, samePath, type Cell, type NodePath, type Panel } from '../../core/panels/index';
@@ -92,6 +94,13 @@
   const place = (cell?: Cell) => (cell ? `grid-column: ${cell.column ?? 'auto'} / span ${cell.columns ?? 1}; grid-row: ${cell.row ?? 'auto'} / span ${cell.rows ?? 1};` : '');
   const grid = (columns?: number) => (columns && columns > 1 ? `grid-template-columns: repeat(${columns}, minmax(0, auto));` : '');
   const shape = (columns?: number) => (!columns ? 'row' : columns === 1 ? 'strip' : 'grid');
+  /** A control's own unit and colour, where it has them. */
+  const look = (c: ControlInstance) => `${c.size !== undefined ? `--_unit: calc(var(--_base) * ${c.size});` : ''}${c.tint ? `--_tint: ${c.tint};` : ''}`;
+
+  /** The tab each group with tabs shows, by its key: its first child until another is chosen. */
+  let shown: Record<string, string> = $state({});
+  const showing = (g: { key: string; children: readonly InstanceNode[] }) => shown[g.key] ?? g.children[0]?.key;
+  const tabName = (n: InstanceNode) => n.label || n.key.slice(n.key.lastIndexOf('/') + 1);
 
   let root: HTMLDivElement | undefined = $state();
   /** Shown over everything: in the browser's full screen, or filling the window where it has none. */
@@ -119,7 +128,7 @@
   <div
     class="ctl {c.type}"
     class:picked={samePath(c.source, selected)}
-    style={place(c.cell)}
+    style={place(c.cell) + look(c)}
     style:--whites={c.type === 'keyboard' ? c.notes.filter((n) => !isBlackKey(n)).length : undefined}
     role={onselect ? 'group' : undefined}
     aria-label={onselect ? name : undefined}
@@ -168,7 +177,14 @@
           onunstrike={(n) => send(runtime.unstrike(c.key, n))}
         />
       {:else if c.type === 'pads'}
-        <Pads notes={c.notes} label={name} onstrike={(n, vel) => send(runtime.strike(c.key, n, vel))} onunstrike={(n) => send(runtime.unstrike(c.key, n))} />
+        <Pads
+          notes={c.notes}
+          labels={c.labels}
+          columns={c.columns}
+          label={name}
+          onstrike={(n, vel) => send(runtime.strike(c.key, n, vel))}
+          onunstrike={(n) => send(runtime.unstrike(c.key, n))}
+        />
       {/if}
     </div>
     {#if c.label}<span class="name" class:text={c.type === 'label'}>{c.label}</span>{/if}
@@ -185,16 +201,33 @@
       class="group {shape(n.columns)}"
       class:picked={samePath(n.source, selected)}
       class:marked={!!marked && samePath(n.source, marked.source) && repeatValueOf(n.key) === marked.value}
-      style={place(n.cell)}
+      class:tinted={!!n.tint}
+      style={place(n.cell) + (n.tint ? `--_face: ${n.tint};` : '')}
       aria-label={n.label || n.key}
       tabindex={onselect ? 0 : undefined}
       onclick={(e) => choose(e, n.source)}
       onkeydown={(e) => onselect && byKey(e, n.source)}
     >
       {#if n.label}<h4>{n.label}</h4>{/if}
-      <div class="cells {shape(n.columns)}" style={grid(n.columns)}>
-        {#each n.children as child (child.key)}{@render node(child)}{/each}
-      </div>
+      {#if n.tabs}
+        {@const open = showing(n)}
+        <div class="tabs" role="tablist" aria-label={n.label || n.key}>
+          {#each n.children as child (child.key)}
+            <button type="button" role="tab" class="tab" aria-selected={child.key === open} onclick={(e) => (e.stopPropagation(), (shown = { ...shown, [n.key]: child.key }))}
+              >{tabName(child)}</button
+            >
+          {/each}
+        </div>
+        {#each n.children as child (child.key)}
+          <div class="cells tabbed {shape(n.columns)}" role="tabpanel" aria-label={tabName(child)} hidden={child.key !== open} style={grid(n.columns)}>
+            {@render node(child)}
+          </div>
+        {/each}
+      {:else}
+        <div class="cells {shape(n.columns)}" style={grid(n.columns)}>
+          {#each n.children as child (child.key)}{@render node(child)}{/each}
+        </div>
+      {/if}
     </section>
   {/if}
 {/snippet}
@@ -250,7 +283,9 @@
   }
   /* end palette */
   .wm-panel {
-    --_unit: var(--wm-panel-unit, 52px);
+    /* the panel's unit, and each control's: its own size times it */
+    --_base: var(--wm-panel-unit, 52px);
+    --_unit: var(--_base);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -268,7 +303,8 @@
       max(14px, env(safe-area-inset-left, 0px));
     background: var(--wm-surface, var(--_panel));
     /* the controls take their size from the screen's height: smaller on a phone on its side, larger on a wall */
-    --_unit: clamp(34px, 9.5vh, 68px);
+    --_base: clamp(34px, 9.5vh, 68px);
+    --_unit: var(--_base);
     --_fader: 64px;
   }
   .wm-panel.filling {
@@ -293,7 +329,7 @@
     min-height: 32px;
     padding: 0 12px;
     border: 1px solid var(--_line);
-    border-radius: 6px;
+    border-radius: calc(6px * var(--wm-radius, 1));
     background: var(--_panel);
     color: var(--_text);
     font: 600 13px var(--wm-font, system-ui, sans-serif);
@@ -356,8 +392,54 @@
     gap: 8px;
     padding: 10px;
     border: 1px solid color-mix(in oklab, var(--_line) 70%, transparent);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--wm-radius, 1));
     background: color-mix(in oklab, var(--_panel-2) 55%, var(--_panel));
+  }
+  /* a group with a face of its own: the device's colour, mixed into the panel's so its text still reads */
+  .group.tinted,
+  .group .group.tinted {
+    border-color: color-mix(in oklab, var(--_face) 55%, var(--_line));
+    background: color-mix(in oklab, var(--_face) 28%, var(--_panel));
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tab {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--_line);
+    border-radius: calc(6px * var(--wm-radius, 1));
+    background: var(--_panel);
+    color: var(--_muted);
+    font: 700 12px/1 var(--wm-font-num, ui-monospace, monospace);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .tab[aria-selected='true'] {
+    border-color: var(--_accent);
+    background: color-mix(in oklab, var(--_accent) 18%, var(--_panel));
+    color: var(--_text);
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+  /* a tab not chosen is hidden, still there: its notes release as any */
+  .cells.tabbed[hidden] {
+    display: none;
+  }
+  /* the group a tab shows: its tab names it, so it has no heading or frame of its own */
+  .cells.tabbed > .group {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .cells.tabbed > .group > h4 {
+    display: none;
   }
   /* a group's children take its whole height, so a fader in a row is as tall as the tallest group beside it */
   .group > .cells {
@@ -390,9 +472,13 @@
   }
   /* a keyboard is as wide as its white keys, each half a unit, and no wider than its place */
   .ctl.keyboard {
-    width: calc(var(--_unit) * 0.5 * var(--whites));
+    width: calc(var(--wm-key-width, var(--_unit) * 0.5) * var(--whites));
     max-width: 100%;
     align-self: end;
+  }
+  /* in a strip, one under another, it stands in the middle as the rest do, not at the strip's end */
+  .cells.strip > .ctl.keyboard {
+    align-self: center;
   }
   /* the widget itself: no box of its own, so the control lays out as if it weren't there */
   .widget {
@@ -406,7 +492,7 @@
     position: relative;
     min-height: 28px;
     padding: 3px;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--wm-radius, 1));
     outline: 1px dashed transparent;
     outline-offset: 1px;
   }
@@ -436,7 +522,7 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--wm-radius, 1));
     background: transparent;
     color: inherit;
     cursor: pointer;

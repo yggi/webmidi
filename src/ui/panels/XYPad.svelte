@@ -64,7 +64,7 @@
     aspect-ratio: 1;
     overflow: hidden;
     border: 1px solid var(--_line);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--wm-radius, 1));
     /* a grid of quarters */
     background:
       repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), color-mix(in oklab, var(--_line) 60%, transparent) 0 25%),

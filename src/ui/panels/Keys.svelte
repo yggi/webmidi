@@ -125,7 +125,7 @@
     height: var(--wm-keys-height, 132px);
     overflow: hidden;
     border: 1px solid var(--_line);
-    border-radius: 8px;
+    border-radius: calc(8px * var(--wm-radius, 1));
     background: var(--_line);
     touch-action: none;
     user-select: none;
@@ -142,7 +142,7 @@
     padding: 0 0 6px;
     border: 0;
     border-right: 1px solid var(--_line);
-    border-radius: 0 0 4px 4px;
+    border-radius: 0 0 calc(4px * var(--wm-radius, 1)) calc(4px * var(--wm-radius, 1));
     background: linear-gradient(#ffffff, #f1f3f6);
     color: #8b91a0;
     font: 600 9.5px/1 var(--wm-font-num, ui-monospace, monospace);
@@ -153,7 +153,7 @@
     z-index: 1;
     bottom: 38%;
     border: 0;
-    border-radius: 0 0 3px 3px;
+    border-radius: 0 0 calc(3px * var(--wm-radius, 1)) calc(3px * var(--wm-radius, 1));
     background: linear-gradient(#2b2f39, #14161b);
     box-shadow: 0 2px 3px rgb(0 0 0 / 0.35);
   }

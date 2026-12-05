@@ -51,7 +51,7 @@
     height: calc(var(--_unit, 52px) * 0.8);
     padding: 0;
     border: 1px solid var(--_line);
-    border-radius: 9px;
+    border-radius: calc(9px * var(--wm-radius, 1));
     background: var(--_panel);
     box-shadow:
       0 2px 0 color-mix(in oklab, var(--_text) 14%, transparent),
@@ -67,7 +67,7 @@
   .light {
     width: 16px;
     height: 5px;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--wm-radius, 1));
     background: var(--_off);
     transition: background 0.08s;
   }

@@ -214,6 +214,66 @@ describe('PanelView: every kind of control', () => {
   });
 });
 
+describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
+  /** An EP-133-like face: groups A and B as tabs over three pads each, three to a row, printed as on the device. */
+  const face: Panel = {
+    id: 'face',
+    name: 'Face',
+    children: [
+      {
+        group: 'groups',
+        tabs: true,
+        tint: '#c8c8c0',
+        children: [
+          { group: 'A', children: [{ type: 'pads', id: 'p', label: 'A', notes: [36, 37, 38], columns: 3, labels: ['.', '0', 'ENTER'], size: 1.5, tint: '#ff6a00' }] },
+          { group: 'B', label: 'Group B', children: [{ type: 'pads', id: 'p', label: 'B', notes: [48, 49, 50], columns: 3, labels: ['.', '0'] }] },
+        ],
+      },
+    ],
+  };
+
+  it('shows one tab at a time, the first until another is chosen; each pad its label, else its note, three to a row', () => {
+    play(face);
+    const tabs = all('[role=tab]');
+    expect(tabs.map((t) => [t.textContent, t.getAttribute('aria-selected')])).toEqual([
+      ['A', 'true'],
+      ['Group B', 'false'],
+    ]);
+    const panels = all('[role=tabpanel]');
+    expect(panels.map((p) => p.hidden)).toEqual([false, true]);
+    expect(all('[role=tabpanel]')[0]!.querySelectorAll('.pad.named').length).toBe(3);
+    expect(one('button[aria-label="A ENTER"]').textContent).toBe('ENTER');
+    expect(one('button[aria-label="B D3"]').textContent).toBe('50');
+    expect(one('.ctl .pads').getAttribute('style')).toContain('--n: 3');
+    tabs[1]!.click();
+    flushSync();
+    expect(all('[role=tabpanel]').map((p) => p.hidden)).toEqual([true, false]);
+    expect(all('[role=tab]').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+  });
+
+  it('gives a control its size and tint, and a group its face, as style', () => {
+    play(face);
+    const ctl = one('.ctl.pads');
+    expect(ctl.getAttribute('style')).toContain('--_unit: calc(var(--_base) * 1.5);');
+    expect(ctl.getAttribute('style')).toContain('--_tint: #ff6a00;');
+    expect(one('.group.tinted').getAttribute('style')).toContain('--_face: #c8c8c0;');
+  });
+
+  it('releases a note held on a tab when another is chosen and the panel goes: the hidden tab is still there', () => {
+    const { sent } = play(face);
+    const pad = one<HTMLButtonElement>('button[aria-label="A ENTER"]');
+    key(pad, 'Enter');
+    all('[role=tab]')[1]!.click();
+    flushSync();
+    expect(pad.isConnected).toBe(true);
+    key(pad, 'Enter', 'keyup');
+    expect(sent).toEqual([
+      [0x90, 38, 100],
+      [0x80, 38, 0],
+    ]);
+  });
+});
+
 describe('drag', () => {
   it('follows its own pointer until it lifts, is cancelled or is lost, once, and no other', () => {
     const el = document.body.appendChild(document.createElement('div'));

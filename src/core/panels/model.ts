@@ -78,6 +78,16 @@ export interface Control {
   readonly low?: number;
   readonly high?: number;
   readonly notes?: readonly number[];
+  /**
+   * How it looks, not what it sends (webmidi#95): drawn as the device it plays. `size` is its unit times this, 0.5–4
+   * (1 by default; a keyboard's white key is half its unit); `tint` its colour, `#rgb` or `#rrggbb`; a `pads`' `columns`
+   * how many stand in a row (1–16, four by default) and its `labels` the text on each pad, in its notes' order (its
+   * note number where there is none).
+   */
+  readonly size?: number;
+  readonly tint?: string;
+  readonly columns?: number;
+  readonly labels?: readonly string[];
 }
 
 /** A group repeated: once for each whole number `from` … `to`, as the parameter `name`. */
@@ -95,6 +105,13 @@ export interface Group {
   /** How many columns its grid has; without it the children stand in one row. */
   readonly columns?: number;
   readonly cell?: Cell;
+  /**
+   * Its children one at a time, chosen by a tab each (webmidi#95): a device that plays one part at a time, its pads
+   * the group chosen. How it looks only: every child is in the runtime, plays what it is sent and is silenced as ever.
+   */
+  readonly tabs?: boolean;
+  /** Its colour, `#rgb` or `#rrggbb`: the device's face behind its children. */
+  readonly tint?: string;
   /** 1–16, for everything in it. */
   readonly channel?: Num;
   /**
@@ -168,6 +185,12 @@ export const MAX_DEPTH = 16;
 const MAX_TEXT = 64;
 /** The most columns a grid has, and the furthest cell. */
 export const MAX_GRID = 64;
+/** The smallest and largest a control's `size` is. */
+export const SIZE_RANGE = [0.5, 4] as const;
+/** The most pads in a row. */
+export const MAX_PAD_COLUMNS = 16;
+/** A colour as a panel keeps it: hex, so nothing but a colour reaches a style. */
+export const TINT = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 /** The most overrides a repeated group keeps. */
 export const MAX_OVERRIDES = 64;
 
@@ -205,6 +228,8 @@ function binding(v: unknown): Binding | null {
 function control(v: Record<string, unknown>): Control {
   const bind = Array.isArray(v.bind) ? v.bind.flatMap((b) => binding(b) ?? []) : [];
   const notes = Array.isArray(v.notes) ? v.notes.filter((n): n is number => isInt(n, 0, 127)).slice(0, MAX_GRID) : [];
+  // (a label that isn't text is an empty one, so the rest keep their pads)
+  const labels = Array.isArray(v.labels) ? v.labels.slice(0, MAX_GRID).map((l) => text(l) ?? '') : [];
   return kept({
     type: v.type as ControlType,
     id: name(v.id),
@@ -217,8 +242,14 @@ function control(v: Record<string, unknown>): Control {
     low: isInt(v.low, 0, 127) ? v.low : undefined,
     high: isInt(v.high, 0, 127) ? v.high : undefined,
     notes: notes.length ? notes : undefined,
+    size: typeof v.size === 'number' && v.size >= SIZE_RANGE[0] && v.size <= SIZE_RANGE[1] ? v.size : undefined,
+    tint: tint(v.tint),
+    columns: isInt(v.columns, 1, MAX_PAD_COLUMNS) ? v.columns : undefined,
+    labels: labels.length ? labels : undefined,
   });
 }
+
+const tint = (v: unknown): string | undefined => (typeof v === 'string' && TINT.test(v) ? v : undefined);
 
 /** Built by fromEntries, so a key `__proto__` is a key, not the object's prototype. */
 const record = <T>(v: unknown, key: (k: string) => boolean, value: (x: unknown) => T | undefined): Record<string, T> | undefined => {
@@ -268,6 +299,8 @@ function group(v: Record<string, unknown>, depth: number): Group {
     repeat,
     columns: isInt(v.columns, 1, MAX_GRID) ? v.columns : undefined,
     cell: cell(v.cell),
+    tabs: v.tabs === true ? true : undefined,
+    tint: tint(v.tint),
     channel: num(v.channel),
     overrides: repeat ? overridesOf(v.overrides, repeat) : undefined,
     children: use === undefined ? nodes(v.children, depth + 1) : undefined,

@@ -171,3 +171,26 @@ describe('instantiate', () => {
     expect(instantiate(panel([{ group: 'g', repeat: { name: 'i', from: 5, to: 1 }, children: [{ type: 'knob' }] }])).children).toEqual([]);
   });
 });
+
+describe('instantiate: how a panel looks (webmidi#95)', () => {
+  it('carries a control’s size and tint, a pads’ row and labels, a group’s tabs and tint; a pad has a label at most', () => {
+    const made = instantiate(
+      panel([
+        {
+          group: 'g',
+          tabs: true,
+          tint: '#222',
+          children: [{ type: 'pads', id: 'p', notes: [36, 37], columns: 2, labels: ['a', 'b', 'c'], size: 2, tint: '#f60' }],
+        },
+      ]),
+    );
+    const g = made.children[0] as GroupInstance;
+    expect([g.tabs, g.tint]).toEqual([true, '#222']);
+    expect(made.controls[0]).toMatchObject({ size: 2, tint: '#f60', columns: 2, labels: ['a', 'b'] });
+  });
+
+  it('leaves a panel without them as it was: no field of the kind', () => {
+    const c = instantiate(panel([{ type: 'knob' }])).controls[0]!;
+    expect(['size', 'tint', 'columns', 'labels'].filter((f) => f in c)).toEqual([]);
+  });
+});
