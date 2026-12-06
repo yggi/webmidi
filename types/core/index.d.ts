@@ -4,6 +4,7 @@
  */
 export * from './surfaces';
 export * from './messages';
+export * from './named';
 export * from './keyboard';
 export * from './drum-presets';
 export * from './port';
