@@ -1,7 +1,7 @@
 /**
    * One output of the setup in use, in full (docs/proposals/patchbay.md, `DeviceInspector`): the port it sends to (one
    * not plugged in kept and said so), then its device's profile, kept with the device in every setup (decision 002): drum
-   * map, bend range, a channel per note (MPE), latency, and forgetting them. Under them the channels routed here, a test
+   * map, bend range, a channel per note (MPE), latency, its named controls by part (decision 017, each let go here), and forgetting them. Under them the channels routed here, a test
    * note, notes off here, and removing the output. Where a kit is routed here and the frontend names its members, each
    * member's note on this device is set under the drum map (`members`): the matrix shows none of it. Ports plugged in
    * under one name are told apart by their place. Presentational: a change is a call back (`onport`, `onprofile`), which the frontend

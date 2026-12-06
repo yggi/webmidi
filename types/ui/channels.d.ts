@@ -11,5 +11,8 @@ export declare const clamp: (v: number, lo: number, hi: number, fallback: number
  * Ranges ("1–3") are not used: they read as a count of channels, and a set is seldom a run.
  */
 export declare const crossingText: (c: Crossing) => string;
-/** A crossing in words, for a label or a title: "as played", "channel 1", "channels 1 and 3", "channels 1, 3 and 5". */
-export declare const crossingWords: (c: Crossing) => string;
+/**
+ * A crossing in words, for a label or a title: "as played", "channel 1", "channels 1 and 3", "channels 1, 3 and 5"; a
+ * channel with a part of the device's named controls (decision 017) says it: "channel 1, Synth 1".
+ */
+export declare const crossingWords: (c: Crossing, parts?: ReadonlyMap<number, string>) => string;

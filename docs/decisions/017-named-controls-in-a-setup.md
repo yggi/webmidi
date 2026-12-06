@@ -17,6 +17,6 @@ What is true of a device is kept in its profile, by its port's name, shared by e
 
 ## Consequences
 
-- The patchbay shows no names yet; a `ui` view of them (the inspector's, the matrix's labels) is next.
+- The patchbay shows them: the inspector lists a device's named controls by part, each let go there (a name is given by a frontend, or learned, not typed in the patchbay); a crossing's words say the part a channel is on its device (`channel 1, Synth 1`), from `partsByChannel`, a learned part before a driver's.
 - A frontend that keeps names of its own (cell-universe's device pages) may write them into the book, or keep its own and read both.
 - Nothing on the wire changes.

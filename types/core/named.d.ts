@@ -73,6 +73,8 @@ export declare function addressOfMessage(m: ChannelMessage | ParameterChange): A
  * learned name over a driver's), and among one source the first.
  */
 export declare function indexControls(controls: readonly NamedControl[], prefer?: readonly string[]): ReadonlyMap<string, NamedControl>;
+/** The parts of a device by channel, as its controls name them: a channel's first part, a learned name's before a driver's. */
+export declare function partsByChannel(controls: readonly NamedControl[]): ReadonlyMap<number, string>;
 /** The control changes that carry a parameter rather than being controls of their own: data entry, the NRPN and RPN selects. */
 export declare const isParameterPlumbing: (m: ChannelMessage) => boolean;
 /** An address heard while learning: how often, the values it took, its last, and on which port. */
