@@ -5,7 +5,12 @@
  * words, for a log. Everything here reads; nothing sends.
  */
 import { type ChannelMessage, type ParameterChange } from './messages';
-import { type BindingKind } from './panels/model';
+import type { BindingKind } from './panels/model';
+/**
+ * The kinds a named control may be: the panels' `BINDING_KINDS`, spelled here so this module (which `setups.ts` imports,
+ * and `panels/model.ts` imports that) takes only a type from the panels and makes no import cycle; a test holds the two equal.
+ */
+export declare const CONTROL_KINDS: readonly ["cc", "cc14", "note", "program", "bend", "pressure", "nrpn", "rpn"];
 /** What a message is, in a word: its channel message's kind, a SysEx, or a system message by name. */
 export type MessageKind = 'note-on' | 'note-off' | 'poly-pressure' | 'cc' | 'program' | 'pressure' | 'bend' | 'sysex' | 'mtc' | 'song-position' | 'song-select' | 'tune' | 'clock' | 'start' | 'continue' | 'stop' | 'active-sensing' | 'reset' | 'unknown';
 /** A message told: its kind, its channel 1–16 (as a device's manual counts), its number and value, a SysEx's maker. */

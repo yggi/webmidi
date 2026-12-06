@@ -8,7 +8,13 @@
  * words, for a log. Everything here reads; nothing sends.
  */
 import { ParameterReader, readChannelMessage, type ChannelMessage, type ParameterChange } from './messages';
-import { BINDING_KINDS, type BindingKind } from './panels/model';
+import type { BindingKind } from './panels/model';
+
+/**
+ * The kinds a named control may be: the panels' `BINDING_KINDS`, spelled here so this module (which `setups.ts` imports,
+ * and `panels/model.ts` imports that) takes only a type from the panels and makes no import cycle; a test holds the two equal.
+ */
+export const CONTROL_KINDS = ['cc', 'cc14', 'note', 'program', 'bend', 'pressure', 'nrpn', 'rpn'] as const satisfies readonly BindingKind[];
 
 /** What a message is, in a word: its channel message's kind, a SysEx, or a system message by name. */
 export type MessageKind =
@@ -162,7 +168,7 @@ export function readNamedControl(v: unknown): NamedControl | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
   const o = v as Record<string, unknown>;
   const name = text(o.name, MAX_NAME);
-  const kind = BINDING_KINDS.find((k) => k === o.kind);
+  const kind = CONTROL_KINDS.find((k) => k === o.kind);
   if (!name || !kind || !whole(o.channel, 1, 16)) return undefined;
   const bound = numberBound(kind);
   if (bound !== undefined && !whole(o.number, 0, bound)) return undefined;
