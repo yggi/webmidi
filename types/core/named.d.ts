@@ -5,7 +5,7 @@
  * words, for a log. Everything here reads; nothing sends.
  */
 import { type ChannelMessage, type ParameterChange } from './messages';
-import type { BindingKind } from './panels/model';
+import { type BindingKind } from './panels/model';
 /** What a message is, in a word: its channel message's kind, a SysEx, or a system message by name. */
 export type MessageKind = 'note-on' | 'note-off' | 'poly-pressure' | 'cc' | 'program' | 'pressure' | 'bend' | 'sysex' | 'mtc' | 'song-position' | 'song-select' | 'tune' | 'clock' | 'start' | 'continue' | 'stop' | 'active-sensing' | 'reset' | 'unknown';
 /** A message told: its kind, its channel 1–16 (as a device's manual counts), its number and value, a SysEx's maker. */
@@ -46,6 +46,16 @@ export interface NamedControl {
     /** What its values mean, in order from 0, where they mean something. */
     readonly values?: readonly string[];
 }
+/** A name's, a part's or a value's length at most; a source's word at most `MAX_SOURCE`. */
+export declare const MAX_NAME = 64;
+export declare const MAX_SOURCE = 32;
+/** How many named controls a device keeps at most, and how many meanings a control's values. */
+export declare const MAX_CONTROLS = 1024;
+export declare const MAX_VALUES = 128;
+/** A named control kept, each field checked (decision 017), or none: a name, a channel 1–16, a kind and its number are needed. */
+export declare function readNamedControl(v: unknown): NamedControl | undefined;
+/** A device's named controls kept: each checked, junk dropped, one per address and source (the first), at most `MAX_CONTROLS`. */
+export declare function readNamedControls(v: unknown): NamedControl[];
 /** Where a control is: its channel, its kind and its number, as a key. */
 export type Address = Pick<NamedControl, 'channel' | 'kind' | 'number'>;
 export declare const addressOf: (c: Address) => string;

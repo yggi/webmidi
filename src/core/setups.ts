@@ -4,6 +4,7 @@
 // `nested`, `rangeOf`, `outputsOf`), generalized from one setup to many.
 
 import type { DrumMap } from './drum-presets';
+import { addressOf, indexControls, readNamedControls, type Address, type NamedControl } from './named';
 import { matchPorts, type PortOption } from './port';
 
 /** The channels notes rotate over on a device (MPE-style, for microtonal pieces), first to last, 1–16. */
@@ -25,6 +26,11 @@ export interface DeviceProfile {
   readonly mpe: MpeRange | null;
   /** How much earlier it is sent, in ms, 0–1000: its own latency, measured (yggi/jambot#472). */
   readonly latency: number;
+  /**
+   * Its controls by name (decision 017), optional: a driver's and the ones a person learned, so a route can be read by
+   * name. Absent when it has none; a reader from before drops the field and keeps the rest.
+   */
+  readonly controls?: readonly NamedControl[];
 }
 
 /** An output of a setup: the device it sends to (by id and name, as `ChosenPorts` keeps them), under a key its routes are kept by. */
@@ -198,8 +204,12 @@ export function readProfile(v: unknown, base: DeviceProfile = DEFAULT_PROFILE): 
     bend: isInt(v.bend, 1, 96) ? v.bend : base.bend,
     mpe: v.mpe === null ? null : (mpe(v.mpe) ?? base.mpe),
     latency: isInt(v.latency, 0, 1000) ? v.latency : base.latency,
+    // a device's own: never the defaults' (`base`), since one device's names are no other's
+    ...controlsField(readNamedControls(v.controls)),
   };
 }
+
+const controlsField = (controls: readonly NamedControl[]): { controls?: readonly NamedControl[] } => (controls.length ? { controls } : {});
 
 /** A context's routes kept, junk dropped; built by fromEntries, so a row named `__proto__` is a row, not the object's prototype. */
 function routes(v: unknown): Routes {
@@ -441,8 +451,33 @@ export function discard(book: SetupBook): SetupBook {
 export function withProfile(book: SetupBook, name: string, change: Partial<DeviceProfile>): SetupBook {
   const p = { ...profileOf(book, name), ...change };
   const range = p.mpe && { from: clamped(p.mpe.from, 1, 16, 2), to: clamped(p.mpe.to, 1, 16, 16) };
-  const kept: DeviceProfile = { drums: drumMap(p.drums), bend: clamped(p.bend, 1, 96, 2), mpe: range, latency: clamped(p.latency, 0, 1000, 0) };
+  const kept: DeviceProfile = {
+    drums: drumMap(p.drums),
+    bend: clamped(p.bend, 1, 96, 2),
+    mpe: range,
+    latency: clamped(p.latency, 0, 1000, 0),
+    ...controlsField(readNamedControls(own(book.devices, name) || change.controls ? p.controls : undefined)),
+  };
   return { ...book, devices: { ...book.devices, [name]: kept } };
+}
+
+/** A device's named controls (decision 017): its own profile's, none when it has no profile of its own. */
+export const controlsOf = (book: SetupBook, name: string): readonly NamedControl[] => own(book.devices, name)?.controls ?? [];
+
+/** A device's controls by address, to name what a route carries: a learned name over a driver's (`indexControls`). */
+export const controlIndexOf = (book: SetupBook, name: string): ReadonlyMap<string, NamedControl> => indexControls(controlsOf(book, name));
+
+/** A device's control named, or renamed: one per address and source, a new name taking the place of the old. */
+export function withControl(book: SetupBook, name: string, control: NamedControl): SetupBook {
+  const key = (c: NamedControl) => `${c.source}|${addressOf(c)}`;
+  const rest = controlsOf(book, name).filter((c) => key(c) !== key(control));
+  return withProfile(book, name, { controls: [...rest, control] });
+}
+
+/** A device's name for an address let go: one source's (by default every source's). */
+export function withoutControl(book: SetupBook, name: string, at: Address, source?: string): SetupBook {
+  const kept = controlsOf(book, name).filter((c) => addressOf(c) !== addressOf(at) || (source !== undefined && c.source !== source));
+  return withProfile(book, name, { controls: kept });
 }
 
 /**
