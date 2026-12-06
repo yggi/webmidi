@@ -7,6 +7,7 @@ What lives where, module by module, layer by layer; the layers' rules are in [..
 `index.ts` is the surface, `@yggi/webmidi/core`; every module is re-exported there.
 
 - `messages.ts` the wire both ways: every channel message read and written in the contract's terms (`readChannelMessage`, `writeChannelMessage`), a 14-bit controller (`controlChange14`), an NRPN or RPN written whole (`parameterMessages`) and read out of a stream of control changes (`ParameterReader`)
+- `named.ts` controls known by name (decision 016): a `NamedControl` (a binding's address, its name, part and source), found from a message (`addressOfMessage`, `indexControls`), learned from what a device sends (`Learner`), and any message told in words (`describeMessage`, `SYSEX_MAKERS`)
 - `surfaces.ts` a raw message to a note or the sustain pedal; the computer's keys and drum keys; `ignoreKeyEvent` (a field, a repeat, a modifier), duck-typed
 - `keyboard.ts` the on-screen keyboard's layout, its keys' names, a strike's velocity by height
 - `drum-presets.ts` drum maps by General MIDI note (GM, Novation Circuit), `deviceNote` out and `gmNotesFor` back

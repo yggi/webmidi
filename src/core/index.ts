@@ -6,6 +6,8 @@
 export * from './surfaces';
 // The wire itself, both ways: every channel message, 14-bit controllers, NRPNs and RPNs.
 export * from './messages';
+// Named controls: a message in words, a control known by its name, a learner (decision 016).
+export * from './named';
 export * from './keyboard';
 export * from './drum-presets';
 // Ports: what a connection is, and adopting the ones chosen as they come and go.
