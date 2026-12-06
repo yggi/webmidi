@@ -10,6 +10,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/), as cells' (lifted from 
 
 Entries not yet released are in [`changes/`](changes/), one file each; a release gathers them here (`npm run changelog -- gather`).
 
+## v0.18.0 — 2026-12-06
+
+### Added
+- The patchbay shows named controls (decision 017): `DeviceInspector` (and so `DeviceDialog`) lists a device's named controls by part, each let go there; a crossing's words in `PatchMatrix` say the part a channel is on its device ("channel 1, Synth 1"); `crossingWords` takes a device's parts by channel, from `partsByChannel` in core.
+
+### Repository
+- A release's record is checked (`tools/release.test.ts`): `package.json`'s version, the changelog's latest release and the README's pin agree, so a tag cut after a release pull request carries its own version (v0.16.0 and v0.17.0 were cut before theirs, #105).
+
 ## v0.17.0 — 2026-12-06
 
 ### Added

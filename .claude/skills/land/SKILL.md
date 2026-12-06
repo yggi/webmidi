@@ -36,6 +36,7 @@ Every comment posted from a session ends with a blank line, `---` and `_Generate
    4. **References right:** an issue or pull request in another repository that the merged pull request mentions by a bare number is written `yggi/<repo>#n`, in its body and its comments; a bare `#n` here always means webmidi's own.
 6. **No deploy.**
    A change a frontend would notice waits in `changes/` until a release gathers it into `CHANGELOG.md` (`npm run changelog -- gather vX.Y.Z`) and the owner tags it.
+   A release is a pull request of its own, *Release vX.Y.Z*: the entries gathered, `package.json`'s version (and the lock's) and the README's pin moved, which `tools/release.test.ts` holds to agreeing; the owner tags its merge, never a commit before it.
 7. **Say so** in a comment on the pull request: the merge commit, the issues closed, the epic line ticked, and the follow-ups filed, each by its number.
 
 If a step after the merge fails, the merge stands: fix forward on a new branch, and say on the pull request what is left.

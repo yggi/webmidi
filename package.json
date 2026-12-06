@@ -1,6 +1,6 @@
 {
   "name": "@yggi/webmidi",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "The family's MIDI layer: messages in, ports, the clock offset, note and clock out (core, pure); the Web MIDI adapter, SysEx too (web); the patchbay's shared Svelte 5 components (ui).",
   "license": "MIT",
   "type": "module",
@@ -50,7 +50,7 @@
     "preverify": "node tools/install-first.mjs && sh tools/verified.sh begin",
     "verify": "npm run check && npm run lint && npm run format:check && npm run knip && npm test -- --reporter=default --reporter=./tools/test-count.ts",
     "postverify": "sh tools/verified.sh end",
-    "verify:docs": "npm run format:check && vitest run src/docs.test.ts tools/reading-list.test.ts tools/docs-only.test.ts tools/conflict-markers.test.ts tools/changelog.test.ts",
+    "verify:docs": "npm run format:check && vitest run src/docs.test.ts tools/reading-list.test.ts tools/docs-only.test.ts tools/conflict-markers.test.ts tools/changelog.test.ts tools/release.test.ts",
     "changelog": "node tools/changelog.mjs",
     "types": "tsc -p tsconfig.types.json && node tools/ui-types.mjs",
     "site": "vite --config site/vite.config.ts",
