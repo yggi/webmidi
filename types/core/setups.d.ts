@@ -1,4 +1,5 @@
 import type { DrumMap } from './drum-presets';
+import { type Address, type NamedControl } from './named';
 import { type PortOption } from './port';
 /** The channels notes rotate over on a device (MPE-style, for microtonal pieces), first to last, 1–16. */
 export interface MpeRange {
@@ -18,6 +19,11 @@ export interface DeviceProfile {
     readonly mpe: MpeRange | null;
     /** How much earlier it is sent, in ms, 0–1000: its own latency, measured (yggi/jambot#472). */
     readonly latency: number;
+    /**
+     * Its controls by name (decision 017), optional: a driver's and the ones a person learned, so a route can be read by
+     * name. Absent when it has none; a reader from before drops the field and keeps the rest.
+     */
+    readonly controls?: readonly NamedControl[];
 }
 /** An output of a setup: the device it sends to (by id and name, as `ChosenPorts` keeps them), under a key its routes are kept by. */
 export interface SetupOutput {
@@ -183,6 +189,14 @@ export declare function overwrite(book: SetupBook): SetupBook;
 export declare function discard(book: SetupBook): SetupBook;
 /** A device's profile changed (by its port's name), each value clamped to what it may be. */
 export declare function withProfile(book: SetupBook, name: string, change: Partial<DeviceProfile>): SetupBook;
+/** A device's named controls (decision 017): its own profile's, none when it has no profile of its own. */
+export declare const controlsOf: (book: SetupBook, name: string) => readonly NamedControl[];
+/** A device's controls by address, to name what a route carries: a learned name over a driver's (`indexControls`). */
+export declare const controlIndexOf: (book: SetupBook, name: string) => ReadonlyMap<string, NamedControl>;
+/** A device's control named, or renamed: one per address and source, a new name taking the place of the old. */
+export declare function withControl(book: SetupBook, name: string, control: NamedControl): SetupBook;
+/** A device's name for an address let go: one source's (by default every source's). */
+export declare function withoutControl(book: SetupBook, name: string, at: Address, source?: string): SetupBook;
 /**
  * A crossing of the setup in use set (a channel 1–16, a set of them, or `AS_PLAYED`: `crossingFrom`'s one spelling), or
  * cleared (undefined, no channel in range). A bridge taken never crosses a bridge offered (`loops`, decision 013): the

@@ -84,3 +84,11 @@ describe('the learner', () => {
     expect(l.heard()).toEqual([]);
   });
 });
+
+describe('the kinds', () => {
+  it('are the panels’ binding kinds, spelled apart so no import goes round', async () => {
+    const { BINDING_KINDS } = await import('./panels/model');
+    const { CONTROL_KINDS } = await import('./named');
+    expect([...CONTROL_KINDS]).toEqual([...BINDING_KINDS]);
+  });
+});

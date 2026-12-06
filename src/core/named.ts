@@ -10,6 +10,12 @@
 import { ParameterReader, readChannelMessage, type ChannelMessage, type ParameterChange } from './messages';
 import type { BindingKind } from './panels/model';
 
+/**
+ * The kinds a named control may be: the panels' `BINDING_KINDS`, spelled here so this module (which `setups.ts` imports,
+ * and `panels/model.ts` imports that) takes only a type from the panels and makes no import cycle; a test holds the two equal.
+ */
+export const CONTROL_KINDS = ['cc', 'cc14', 'note', 'program', 'bend', 'pressure', 'nrpn', 'rpn'] as const satisfies readonly BindingKind[];
+
 /** What a message is, in a word: its channel message's kind, a SysEx, or a system message by name. */
 export type MessageKind =
   | 'note-on'
@@ -141,6 +147,59 @@ export interface NamedControl {
   readonly source: string;
   /** What its values mean, in order from 0, where they mean something. */
   readonly values?: readonly string[];
+}
+
+/** A name's, a part's or a value's length at most; a source's word at most `MAX_SOURCE`. */
+export const MAX_NAME = 64;
+export const MAX_SOURCE = 32;
+/** How many named controls a device keeps at most, and how many meanings a control's values. */
+export const MAX_CONTROLS = 1024;
+export const MAX_VALUES = 128;
+
+const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : undefined);
+const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+
+/** The number a kind carries, if it carries one: 0–127, 0–31 for `cc14` (its coarse half), 0–16383 for an NRPN or an RPN. */
+const numberBound = (kind: BindingKind): number | undefined =>
+  kind === 'cc' || kind === 'note' ? 127 : kind === 'cc14' ? 31 : kind === 'nrpn' || kind === 'rpn' ? 16383 : undefined;
+
+/** A named control kept, each field checked (decision 017), or none: a name, a channel 1–16, a kind and its number are needed. */
+export function readNamedControl(v: unknown): NamedControl | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const name = text(o.name, MAX_NAME);
+  const kind = CONTROL_KINDS.find((k) => k === o.kind);
+  if (!name || !kind || !whole(o.channel, 1, 16)) return undefined;
+  const bound = numberBound(kind);
+  if (bound !== undefined && !whole(o.number, 0, bound)) return undefined;
+  const part = text(o.part, MAX_NAME);
+  const values = Array.isArray(o.values) ? o.values.slice(0, MAX_VALUES).map((x) => (typeof x === 'string' ? x.slice(0, MAX_NAME) : '')) : undefined;
+  return {
+    name,
+    ...(part ? { part } : {}),
+    channel: o.channel,
+    kind,
+    ...(bound !== undefined ? { number: o.number as number } : {}),
+    source: text(o.source, MAX_SOURCE) ?? 'learned',
+    ...(values?.length ? { values } : {}),
+  };
+}
+
+/** A device's named controls kept: each checked, junk dropped, one per address and source (the first), at most `MAX_CONTROLS`. */
+export function readNamedControls(v: unknown): NamedControl[] {
+  if (!Array.isArray(v)) return [];
+  const out: NamedControl[] = [];
+  const seen = new Set<string>();
+  for (const x of v) {
+    const c = readNamedControl(x);
+    if (!c) continue;
+    const key = `${c.source}|${addressOf(c)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+    if (out.length === MAX_CONTROLS) break;
+  }
+  return out;
 }
 
 /** Where a control is: its channel, its kind and its number, as a key. */
