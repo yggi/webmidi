@@ -2,7 +2,7 @@
   /**
    * One output of the setup in use, in full (docs/proposals/patchbay.md, `DeviceInspector`): the port it sends to (one
    * not plugged in kept and said so), then its device's profile, kept with the device in every setup (decision 002): drum
-   * map, bend range, a channel per note (MPE), latency, and forgetting them. Under them the channels routed here, a test
+   * map, bend range, a channel per note (MPE), latency, its named controls by part (decision 017, each let go here), and forgetting them. Under them the channels routed here, a test
    * note, notes off here, and removing the output. Where a kit is routed here and the frontend names its members, each
    * member's note on this device is set under the drum map (`members`): the matrix shows none of it. Ports plugged in
    * under one name are told apart by their place. Presentational: a change is a call back (`onport`, `onprofile`), which the frontend
@@ -10,6 +10,7 @@
    */
   import type { ComponentProps } from 'svelte';
   import { deviceNote, DRUM_PRESETS, presetNameOf } from '../core/drum-presets';
+  import { addressOf, addressText, type NamedControl } from '../core/named';
   import { matchPorts, type PortOption } from '../core/port';
   import type { DeviceProfile, SetupOutput } from '../core/setups';
   import type { LinkReport } from '../core/link';
@@ -84,6 +85,13 @@
   const plugged = $derived(now !== null);
   const title = $derived(none ? 'No device' : output.name || output.id);
   const preset = $derived(presetNameOf(profile.drums));
+  /** Its named controls by part, in the order kept; those with no part last. */
+  const named = $derived.by(() => {
+    const groups = new Map<string, NamedControl[]>();
+    for (const c of profile.controls ?? []) groups.set(c.part ?? '', [...(groups.get(c.part ?? '') ?? []), c]);
+    return [...groups].sort(([a], [b]) => Number(a === '') - Number(b === ''));
+  });
+  const unname = (c: NamedControl) => onprofile({ controls: (profile.controls ?? []).filter((x) => x !== c) });
   const uid = $props.id();
   /** A port's name in the list, its place after it when another port has the same ("Circuit (2)"). */
   const portLabel = (p: PortOption, i: number) => {
@@ -204,6 +212,22 @@
         <span>Latency<small>Sent this much earlier, in ms</small></span>
         <input type="number" min="0" max="1000" value={profile.latency} onchange={(e) => typed(e, 0, 1000, profile.latency, (latency) => onprofile({ latency }))} />
       </label>
+      {#if named.length}
+        <div class="named" role="group" aria-label="{title}’s named controls">
+          <p class="eyebrow">Named controls</p>
+          {#each named as [part, list] (part)}
+            <p class="part">{part || 'No part'}</p>
+            <ul>
+              {#each list as c (`${c.source}|${addressOf(c)}`)}
+                <li>
+                  <span class="cname">{c.name}</span><span class="addr">{addressText(c)}</span><span class="src">{c.source}</span>
+                  <button type="button" class="x" aria-label="Let go of the name {c.name}" title="Let go of this name" onclick={() => unname(c)}>×</button>
+                </li>
+              {/each}
+            </ul>
+          {/each}
+        </div>
+      {/if}
       {#if onforget}
         <div class="actions"><button type="button" class="ghost" onclick={onforget}>Forget {title}’s settings</button></div>
       {/if}
@@ -289,6 +313,44 @@
   }
   .led.on {
     background: var(--_live);
+  }
+  .named ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 16rem;
+    overflow: auto;
+  }
+  .named li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    border-top: 1px solid var(--_line);
+  }
+  .part {
+    margin: 6px 0 2px;
+    font-weight: 600;
+    color: var(--_muted);
+  }
+  .cname {
+    overflow-wrap: anywhere;
+  }
+  .addr {
+    font-variant-numeric: tabular-nums;
+    color: var(--_muted);
+  }
+  .src {
+    font-size: 12px;
+    color: var(--_faint);
+  }
+  .named .x {
+    border: 0;
+    background: none;
+    color: var(--_muted);
+    cursor: pointer;
+    min-width: 28px;
   }
   .field {
     display: grid;

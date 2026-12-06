@@ -21,10 +21,14 @@ export const crossingText = (c: Crossing): string => {
   return c === AS_PLAYED ? '=' : channels.length > 3 ? `×${channels.length}` : channels.join('+');
 };
 
-/** A crossing in words, for a label or a title: "as played", "channel 1", "channels 1 and 3", "channels 1, 3 and 5". */
-export const crossingWords = (c: Crossing): string => {
+/**
+ * A crossing in words, for a label or a title: "as played", "channel 1", "channels 1 and 3", "channels 1, 3 and 5"; a
+ * channel with a part of the device's named controls (decision 017) says it: "channel 1, Synth 1".
+ */
+export const crossingWords = (c: Crossing, parts: ReadonlyMap<number, string> = new Map()): string => {
   const channels = channelsOf(c);
   if (c === AS_PLAYED) return 'as played';
-  if (channels.length === 1) return `channel ${channels[0]}`;
-  return `channels ${channels.slice(0, -1).join(', ')} and ${channels.at(-1)}`;
+  const one = (n: number) => (parts.has(n) ? `${n} (${parts.get(n)})` : `${n}`);
+  if (channels.length === 1) return parts.has(channels[0]!) ? `channel ${channels[0]}, ${parts.get(channels[0]!)}` : `channel ${channels[0]}`;
+  return `channels ${channels.slice(0, -1).map(one).join(', ')} and ${one(channels.at(-1)!)}`;
 };

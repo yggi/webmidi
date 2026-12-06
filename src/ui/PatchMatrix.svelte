@@ -61,6 +61,7 @@
     MAX_BRIDGE_NAME,
     withBridge,
     profileOf,
+    controlsOf,
     withClock,
     withCrossing,
     withPlays,
@@ -70,6 +71,7 @@
     type SetupBook,
     type SetupOutput,
   } from '../core/setups';
+  import { partsByChannel } from '../core/named';
   import ChannelPicker from './ChannelPicker.svelte';
   import { channelHue, crossingText, crossingWords } from './channels';
   import DeviceDialog from './DeviceDialog.svelte';
@@ -163,6 +165,8 @@
   }: Props = $props();
 
   const setup = $derived(activeSetup(book));
+  /** Each output's device's parts by channel, from its named controls (decision 017), for a crossing's words. */
+  const parts = $derived(new Map(setup.outputs.map((o) => [o.key, partsByChannel(controlsOf(book, o.name))])));
   const routes = $derived(Object.hasOwn(setup.routes, context) ? setup.routes[context]! : {});
   /** Whether anything is sent to an output here: the clock, or a row of this context. */
   const routedHere = (key: string) => setup.clock.includes(key) || Object.values(routes).some((c) => Object.hasOwn(c, key));
@@ -618,7 +622,7 @@
                   {/if}
                 {:else}
                   {@const chip = value === undefined ? null : crossingText(value)}
-                  {@const words = value === undefined ? 'not sent' : crossingWords(value)}
+                  {@const words = value === undefined ? 'not sent' : crossingWords(value, parts.get(o.key))}
                   {#if locked && !free(row)}
                     <span class="jack" aria-label="{row.label} to {outLabel(o)}: {words}">
                       {#if chip}<span class="chip" class:keep={value === AS_PLAYED} title={words} style:--h={channelHue(channelsOf(value ?? 1)[0] ?? 1)}>{chip}</span>{:else}<span

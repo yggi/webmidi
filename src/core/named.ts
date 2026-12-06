@@ -263,6 +263,13 @@ export function indexControls(controls: readonly NamedControl[], prefer: readonl
   return map;
 }
 
+/** The parts of a device by channel, as its controls name them: a channel's first part, a learned name's before a driver's. */
+export function partsByChannel(controls: readonly NamedControl[]): ReadonlyMap<number, string> {
+  const parts = new Map<number, string>();
+  for (const c of [...controls].sort((a, b) => Number(b.source === 'learned') - Number(a.source === 'learned'))) if (c.part && !parts.has(c.channel)) parts.set(c.channel, c.part);
+  return parts;
+}
+
 /** The control changes that carry a parameter rather than being controls of their own: data entry, the NRPN and RPN selects. */
 export const isParameterPlumbing = (m: ChannelMessage): boolean => m.type === 'control_change' && [6, 38, 98, 99, 100, 101].includes(m.code);
 

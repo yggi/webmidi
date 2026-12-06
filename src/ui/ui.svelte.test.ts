@@ -32,6 +32,7 @@ import {
   withCrossing,
   withPlays,
   withProfile,
+  withControl,
   type DeviceProfile,
   type SetupBook,
 } from '../core/setups';
@@ -155,6 +156,22 @@ describe('DeviceInspector', () => {
     all('label')
       .find((l) => l.textContent?.includes(label))!
       .querySelector('input, select') as HTMLInputElement;
+
+  it('lists its named controls by part, and lets one go (decision 017)', () => {
+    const filter = { name: 'Filter', part: 'Synth 1', channel: 1, kind: 'cc', number: 74, source: 'driver' } as const;
+    const send = { name: 'Reverb send', channel: 16, kind: 'nrpn', number: 3, source: 'learned' } as const;
+    const { calls } = inspect({ profile: { ...DEFAULT_PROFILE, controls: [send, filter] } as DeviceProfile });
+    const group = one('[role=group][aria-label="Circuit Tracks’s named controls"]');
+    expect([...group.querySelectorAll('.part')].map((p) => p.textContent)).toEqual(['Synth 1', 'No part']);
+    expect([...group.querySelectorAll('li')].map((li) => li.textContent?.replace('×', '').trim())).toEqual(['FilterCH 1 · CC 74driver', 'Reverb sendCH 16 · NRPN 0:3learned']);
+    (one('[aria-label="Let go of the name Filter"]') as HTMLButtonElement).click();
+    expect(calls.profile).toHaveBeenCalledWith({ controls: [send] });
+  });
+
+  it('shows no named controls where it has none', () => {
+    inspect();
+    expect(all('.named')).toEqual([]);
+  });
 
   it('shows the device, its profile and the channels routed to it', () => {
     inspect();
@@ -710,6 +727,16 @@ describe('PatchMatrix', () => {
     document.body.replaceChildren();
     matrix(book, { locked: true });
     expect(rowCells('&lead')).toEqual(['1+3', '1']);
+  });
+
+  it('says the part a channel is on a device whose controls are named (decision 017)', () => {
+    let book = withCrossing(withCrossing(home(), 'piece:a', 'lead', 'o1', 1), 'piece:a', 'pad', 'o1', [1, 2]);
+    book = withControl(book, circuit.name, { name: 'Filter', part: 'Synth 1', channel: 1, kind: 'cc', number: 74, source: 'driver' });
+    book = withControl(book, circuit.name, { name: 'Mine', part: 'Lead synth', channel: 1, kind: 'cc', number: 71, source: 'learned' });
+    matrix(book);
+    expect(jack('&lead', 'Circuit Tracks').getAttribute('aria-label')).toBe('&lead to Circuit Tracks: channel 1, Lead synth');
+    expect(jack('&pad', 'Circuit Tracks').getAttribute('aria-label')).toBe('&pad to Circuit Tracks: channels 1 (Lead synth) and 2');
+    expect(rowCells('&lead')).toEqual(['1', '1']);
   });
 
   it('counts every channel of a set as routed to an output, in its details and on the meter', () => {
