@@ -10,6 +10,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/), as cells' (lifted from 
 
 Entries not yet released are in [`changes/`](changes/), one file each; a release gathers them here (`npm run changelog -- gather`).
 
+## v0.17.0 — 2026-12-06
+
+### Added
+- Named controls in a setup (decision 017): a device's profile may keep its named controls (`DeviceProfile.controls`, optional), read field by field (`readNamedControls`), named and let go (`withControl`, `withoutControl`), read and indexed (`controlsOf`, `controlIndexOf`); a setup's file carries them with its devices' profiles. A book or a file without names is written as before, and a reader from before drops the field. `CONTROL_KINDS`, the kinds a named control may be (the panels' `BINDING_KINDS`, spelled apart so `named.ts` imports no value from the panels).
+
+## v0.16.0 — 2026-12-06
+
+### Added
+- Named controls in core (`@yggi/webmidi/core`, decision 016, #100): `NamedControl`, a binding's address (a channel 1–16, a `BindingKind`, a number) with a name, a part and a source; `indexControls`, `addressOf`, `addressOfMessage` and `addressText` to label a message by name, a learned name over a driver's; `Learner`, what a device sends folded into one row per port and control (an NRPN or RPN as one, by `ParameterReader`); `describeMessage`, any message in words, a SysEx by its maker (`SYSEX_MAKERS`). Lifted from yggi/cell-universe. Nothing on the wire changes.
+
 ## v0.15.0 — 2026-12-05
 
 More of a panel drawn as its device (decision 015, amended with yggi/cell-universe's remote controls): tabs at the left, a control with nothing to send drawn idle, a row of tabs wrapping within its group, a tab in its group's tint, and a control's `legend`. Every field is optional and the panel file stays version 1; a panel without them draws as before, but for one thing a frontend sees: a control with no binding, no note and no `drive` (not a `label`) is now drawn dimmed and inert in `PanelView`, where it was drawn as any (it sent nothing before either). Nothing on the wire changes. Additive, so a minor version.
