@@ -10,6 +10,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/), as cells' (lifted from 
 
 Entries not yet released are in [`changes/`](changes/), one file each; a release gathers them here (`npm run changelog -- gather`).
 
+## v0.19.0 — 2026-12-18
+
+### Changed
+- A panel's keyboard and pads are cell-ui's `Keys` and `Pads` (decision 018, `@yggi/cell-ui` v0.10.0, its decision 011): one surface under both, a finger each, a slide striking each key or pad it crosses, two fingers holding one until the last lifts; a keyboard keeps its panel's span, a pad strikes at 100 and shows its label, else its note. A pad's accessible name is its face, its group's name the control's label. Nothing on the wire changes. **Migration:** move the pin of `@yggi/cell-ui` beside this one to `github:yggi/cell-ui#v0.10.0` (v0.9.0's `surface.svelte.ts` broke Vite's dependency optimizer; v0.10.0's surface is plain TypeScript).
+- The patchbay and the panels are drawn by cell-ui (decision 018): `@yggi/cell-ui` is an optional peer dependency (`github:yggi/cell-ui#v0.10.0`), needed by `@yggi/webmidi/ui` and `@yggi/webmidi/ui/panels` only. Every component reads cell-ui's ui tokens: the palette is `--cell-ui-text`, `-soft`, `-faint`, `-line-strong`, `-line`, `-panel`, `-raise`, `-accent`, `-ok` and `-look`, the fonts `--cell-ui-sans` and `--cell-ui-mono`, the corners `--cell-ui-radius` (a length, where `--wm-radius` was a scale). `PanelView`'s knob, fader, XY pad, button and switch are cell-ui's, with the same props and look; a panel's unit is `--cell-ui-unit`; a keyboard's white key is at least 44 px on a touch screen. Nothing on the wire changes. **Migration:** add `"@yggi/cell-ui": "github:yggi/cell-ui#v0.10.0"` beside this pin; map your `--wm-*` values onto those `--cell-ui-*` tokens (or import `@yggi/cell-ui/ui/controls.css` once for its defaults); `--wm-panel-unit` becomes `--cell-ui-unit`; drop `--wm-surface`, `--wm-chip-*`, `--wm-z-dialog`, `--wm-keys-height` and `--wm-key-width`.
+
+### Removed
+- `Keys` from `@yggi/webmidi/ui/panels`. **Migration:** take `Keys` from `@yggi/cell-ui/widgets`: `onnote({ note, velocity, on })` in place of `onstrike` and `onunstrike`, `sounding` in place of `lit`.
+- Every `--wm-*` custom property, with no alias (decision 018).
+
 ## v0.18.0 — 2026-12-06
 
 ### Added

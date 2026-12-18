@@ -1,5 +1,0 @@
-### Changed
-- The patchbay and the panels are drawn by cell-ui (decision 018): `@yggi/cell-ui` is an optional peer dependency (`github:yggi/cell-ui#v0.10.0`), needed by `@yggi/webmidi/ui` and `@yggi/webmidi/ui/panels` only. Every component reads cell-ui's ui tokens: the palette is `--cell-ui-text`, `-soft`, `-faint`, `-line-strong`, `-line`, `-panel`, `-raise`, `-accent`, `-ok` and `-look`, the fonts `--cell-ui-sans` and `--cell-ui-mono`, the corners `--cell-ui-radius` (a length, where `--wm-radius` was a scale). `PanelView`'s knob, fader, XY pad, button and switch are cell-ui's, with the same props and look; a panel's unit is `--cell-ui-unit`; a keyboard's white key is at least 44 px on a touch screen. Nothing on the wire changes. **Migration:** add `"@yggi/cell-ui": "github:yggi/cell-ui#v0.10.0"` beside this pin; map your `--wm-*` values onto those `--cell-ui-*` tokens (or import `@yggi/cell-ui/ui/controls.css` once for its defaults); `--wm-panel-unit` becomes `--cell-ui-unit`; drop `--wm-surface`, `--wm-chip-*`, `--wm-z-dialog`, `--wm-keys-height` and `--wm-key-width`.
-
-### Removed
-- Every `--wm-*` custom property, with no alias (decision 018).
