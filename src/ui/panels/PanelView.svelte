@@ -14,10 +14,9 @@
    */
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
   import { repeatValueOf, samePath, type Cell, type NodePath, type Panel } from '../../core/panels/index';
-  import { isBlackKey } from '../../core/keyboard';
+  import { isBlackKey, keyName } from '../../core/keyboard';
   import { Fader, Knob, Toggle, XYPad } from '@yggi/cell-ui/ui';
-  import Keys from './Keys.svelte';
-  import Pads from './Pads.svelte';
+  import { Keys, Pads } from '@yggi/cell-ui/widgets';
 
   interface Props {
     /** The panel to play, with a runtime of the view's own; or `runtime`. */
@@ -187,18 +186,21 @@
         <Keys
           low={c.notes[0] ?? 48}
           high={c.notes.at(-1) ?? 72}
+          fit={false}
+          height="132px"
+          name={keyName}
+          tint={c.tint}
           label={name}
-          onstrike={(n, vel) => send(runtime.strike(c.key, n, vel))}
-          onunstrike={(n) => send(runtime.unstrike(c.key, n))}
+          onnote={(e) => send(e.on ? runtime.strike(c.key, e.note, e.velocity) : runtime.unstrike(c.key, e.note))}
         />
       {:else if c.type === 'pads'}
         <Pads
-          notes={c.notes}
-          labels={c.labels}
+          pads={c.notes.map((note, i) => ({ note, label: c.labels?.[i] || undefined }))}
           columns={c.columns}
+          velocity={100}
+          tint={c.tint}
           label={name}
-          onstrike={(n, vel) => send(runtime.strike(c.key, n, vel))}
-          onunstrike={(n) => send(runtime.unstrike(c.key, n))}
+          onnote={(e) => send(e.on ? runtime.strike(c.key, e.note, e.velocity) : runtime.unstrike(c.key, e.note))}
         />
       {/if}
     </div>
@@ -530,6 +532,8 @@
     --_key: calc(var(--_unit) * 0.5);
     width: calc(var(--_key) * var(--whites));
     max-width: 100%;
+    /* cell-ui's keys take the width they are given: the keyboard stretches across its place */
+    align-items: stretch;
     align-self: end;
   }
   /* a white key is a finger wide on a touch screen, whatever the unit */
