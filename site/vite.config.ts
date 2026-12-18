@@ -7,8 +7,5 @@ export default defineConfig({
   root: import.meta.dirname,
   base: './',
   plugins: [svelte()],
-  // cell-ui ships rune modules as TypeScript (`surface.svelte.ts`), which the dependency optimizer reads as JavaScript
-  // and refuses: it is compiled with the page's own sources instead.
-  optimizeDeps: { exclude: ['@yggi/cell-ui'] },
   build: { outDir: '../dist-site', emptyOutDir: true },
 });
