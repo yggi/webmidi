@@ -142,7 +142,17 @@
     --muted: #5a6172;
     --line: #c9ced8;
     --warn: #c47a12;
-    --wm-surface: var(--card);
+    /* the page's look as cell-ui's ui tokens, which webmidi's components read: the palette they had before */
+    --cell-ui-text: var(--ink);
+    --cell-ui-soft: var(--muted);
+    --cell-ui-faint: #8b91a0;
+    --cell-ui-line: var(--line);
+    --cell-ui-line-strong: #b8bdc8;
+    --cell-ui-panel: var(--card);
+    --cell-ui-raise: #e2e5eb;
+    --cell-ui-accent: #2f62d8;
+    --cell-ui-ok: #1f9d55;
+    --cell-ui-look: var(--warn);
   }
   @media (prefers-color-scheme: dark) {
     :global(:root) {
@@ -152,6 +162,11 @@
       --muted: #a2a8b6;
       --line: #343945;
       --warn: #f0a63a;
+      --cell-ui-faint: #6c7282;
+      --cell-ui-line-strong: #4a505e;
+      --cell-ui-raise: #262a33;
+      --cell-ui-accent: #7aa2ff;
+      --cell-ui-ok: #3fd17f;
     }
   }
   :global(body) {

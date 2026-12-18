@@ -1,6 +1,6 @@
 # 012 · What 1.0 promises: core, web, the patchbay's ui and testing; not the panels; the clock as it is; source, not compiled
 
-**Date:** 2026-11-22 · **Status:** accepted (the owner's rulings in session, on the questions of [#56](https://github.com/yggi/webmidi/issues/56)) · Issues: [#56](https://github.com/yggi/webmidi/issues/56), [#26](https://github.com/yggi/webmidi/issues/26), [#3](https://github.com/yggi/webmidi/issues/3) · Builds on [001](001-a-midi-layer-of-its-own.md), [005](005-control-panels.md), [011](011-an-absent-crossing-sends-nothing.md)
+**Date:** 2026-11-22 · **Status:** accepted (the owner's rulings in session, on the questions of [#56](https://github.com/yggi/webmidi/issues/56)) · Issues: [#56](https://github.com/yggi/webmidi/issues/56), [#26](https://github.com/yggi/webmidi/issues/26), [#3](https://github.com/yggi/webmidi/issues/3) · Builds on [001](001-a-midi-layer-of-its-own.md), [005](005-control-panels.md), [011](011-an-absent-crossing-sends-nothing.md) · Amended by [018](018-the-ui-drawn-by-cell-ui.md): `--wm-*` is cell-ui's `--cell-ui-*`
 
 ## Context
 

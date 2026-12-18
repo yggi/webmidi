@@ -1,4 +1,5 @@
 // The standalone patchbay page (docs/proposals/patchbay.md, section 4): webmidi's components on a page of their own.
+import '@yggi/cell-ui/ui/controls.css';
 import { mount } from 'svelte';
 import { localBookStore, localPanelStore } from '../src/web/index';
 import App from './App.svelte';

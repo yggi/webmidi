@@ -60,6 +60,7 @@
     "@eslint/js": "^10.0.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^22.20.5",
+    "@yggi/cell-ui": "github:yggi/cell-ui#v0.8.0",
     "eslint": "^10.12.0",
     "globals": "^17.13.0",
     "jsdom": "^30.1.3",
@@ -78,9 +79,13 @@
     "node": ">=22"
   },
   "peerDependencies": {
+    "@yggi/cell-ui": "github:yggi/cell-ui#v0.8.0",
     "svelte": "^5.57.2"
   },
   "peerDependenciesMeta": {
+    "@yggi/cell-ui": {
+      "optional": true
+    },
     "svelte": {
       "optional": true
     }
