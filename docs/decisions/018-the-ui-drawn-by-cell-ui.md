@@ -10,7 +10,7 @@ A frontend such as cell-universe mapped the same colours twice, once to `--wm-*`
 
 ## Decision
 
-- **`@yggi/cell-ui` is an optional peer dependency** (`github:yggi/cell-ui#v0.8.0`), as Svelte is: only `ui` and `ui/panels` import it, so a frontend that pins both gets one copy; `core`, `web` and `testing` import no package, as before (`tools/layering.ts`).
+- **`@yggi/cell-ui` is an optional peer dependency** (`github:yggi/cell-ui#v0.10.0` now), as Svelte is: only `ui` and `ui/panels` import it, so a frontend that pins both gets one copy; `core`, `web` and `testing` import no package, as before (`tools/layering.ts`).
 - **The panel view's knob, fader, XY pad, button and switch are cell-ui's** (`@yggi/cell-ui/ui`), with the props they had; webmidi's copies and `drag.ts` are gone, its pads following a pointer by cell-ui's `follow`. A control's tint is its `tint` prop; its size is cell-ui's `--cell-ui-unit`, which the view sets from its unit and a control's `size`.
 - **Every component reads cell-ui's ui tokens**: the palette is the same ten names, each a `--cell-ui-*` token (text, soft, faint, line-strong, line, panel, raise, accent, ok, look); the fonts are `--cell-ui-sans` and `--cell-ui-mono`; the corners are `--cell-ui-radius`, a length, scaled per shape.
 - **`--wm-*` is dropped outright, no aliases**: a frontend maps cell-ui's tokens, or imports `@yggi/cell-ui/ui/controls.css` once for their defaults (dark, light under `.cell-ui-light`); the panel's unit is `--cell-ui-unit`; a keyboard's white key is half a unit, and at least 44 px on a touch screen, in place of `--wm-key-width`.
