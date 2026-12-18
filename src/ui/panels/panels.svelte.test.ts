@@ -5,9 +5,27 @@ import { stepValue } from '@yggi/cell-ui/ui';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detachProblem, EXAMPLE_MIXER, EXAMPLE_PLAY, instantiate, renameParamProblem, renameTemplateProblem, templateProblem, type Panel } from '../../core/panels/index';
-import Keys from './Keys.svelte';
 import PanelEditor from './PanelEditor.svelte';
 import PanelView from './PanelView.svelte';
+
+// jsdom has no matchMedia or ResizeObserver, which cell-ui's Keys reads (a coarse pointer's keys are wider; its
+// width bound): every query unmatched, nothing observed.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  }) as MediaQueryList;
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 let mounted: Record<string, unknown>[] = [];
 afterEach(() => {
@@ -36,13 +54,38 @@ const key = (el: Element, k: string, type = 'keydown') => {
 };
 /** A pointer event at a point (jsdom lays nothing out, so a test gives the control its box). */
 const pointer = (el: Element, type: string, clientX = 0, clientY = 0, pointerId = 1) => {
+  pointed = el;
   el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }) as Event & { pointerId?: number });
   void pointerId;
   flushSync();
 };
+const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+  ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 const boxed = (el: Element, width: number, height: number) => {
-  el.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({}) });
+  el.getBoundingClientRect = () => rect(0, 0, width, height);
   return el;
+};
+
+// cell-ui's surface finds the region under a finger by `elementFromPoint`, which jsdom lays nothing out for: the region
+// whose box (given by `keysBoxed`) holds the point, the black keys over the white, else the region the event was sent to.
+let pointed: Element | null = null;
+document.elementFromPoint = (x: number, y: number) => {
+  const inside = all('[data-note]').filter((k) => {
+    const r = k.getBoundingClientRect();
+    return r.width > 0 && x >= r.left && x < r.right && y >= r.top && y <= r.bottom;
+  });
+  return inside.find((k) => k.classList.contains('black')) ?? inside[0] ?? pointed?.closest('[data-note]') ?? null;
+};
+
+/** A keyboard laid out `width` by `height` px, each key where its style puts it, a black key 62 % of the height: its surface. */
+const keysBoxed = (width: number, height: number) => {
+  const surface = boxed(one('.cell-ui-keys'), width, height);
+  for (const k of surface.querySelectorAll<HTMLElement>('[data-note]')) {
+    const left = (parseFloat(k.style.left) / 100) * width;
+    const w = (parseFloat(k.style.width) / 100) * width;
+    k.getBoundingClientRect = () => rect(left, 0, w, k.classList.contains('black') ? height * 0.62 : height);
+  }
+  return surface;
 };
 
 describe('PanelView: the mixer', () => {
@@ -135,7 +178,7 @@ describe('PanelView: every kind of control', () => {
     pointer(accent, 'pointerup');
     key(accent, ' ');
     key(accent, ' ', 'keyup');
-    const pad = one<HTMLButtonElement>('button[aria-label="Drums D2"]');
+    const pad = one<HTMLButtonElement>('[role=group][aria-label="Drums"] button[aria-label="38"]');
     pointer(pad, 'pointerdown');
     pointer(pad, 'pointerup');
     expect(sent).toEqual([
@@ -150,7 +193,7 @@ describe('PanelView: every kind of control', () => {
 
   it('the keyboard plays the key under the pointer, louder lower down, each key a slide crosses, and releases on the lift', () => {
     const { sent } = play(EXAMPLE_PLAY);
-    const keys = boxed(one('.wm-keys'), 150, 100);
+    const keys = keysBoxed(150, 100);
     // 15 white keys of 10 px: C3 at the foot, then across to D3; C♯3 near the top, soft
     pointer(keys, 'pointerdown', 5, 100);
     pointer(keys, 'pointermove', 15, 100);
@@ -165,7 +208,7 @@ describe('PanelView: every kind of control', () => {
       [0x90, 49, 32],
       [0x80, 49, 0],
     ]);
-    expect(all('.wm-keys .key').length).toBe(25);
+    expect(all('.cell-ui-keys [data-note]').length).toBe(25);
   });
 
   it('releases every note it holds when it is taken off the page, and when its panel is replaced', () => {
@@ -241,10 +284,10 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
     ]);
     const panels = all('[role=tabpanel]');
     expect(panels.map((p) => p.hidden)).toEqual([false, true]);
-    expect(all('[role=tabpanel]')[0]!.querySelectorAll('.pad.named').length).toBe(3);
-    expect(one('button[aria-label="A ENTER"]').textContent).toBe('ENTER');
-    expect(one('button[aria-label="B D3"]').textContent).toBe('50');
-    expect(one('.ctl .pads').getAttribute('style')).toContain('--n: 3');
+    expect(all('[role=tabpanel]')[0]!.querySelectorAll('.pad').length).toBe(3);
+    expect(one('[aria-label="A"] button[aria-label="ENTER"]').textContent?.trim()).toBe('ENTER');
+    expect(one('[aria-label="B"] button[aria-label="50"]').textContent?.trim()).toBe('50');
+    expect(one('.ctl .cell-ui-pads').getAttribute('style')).toContain('--cols: 3');
     tabs[1]!.click();
     flushSync();
     expect(all('[role=tabpanel]').map((p) => p.hidden)).toEqual([true, false]);
@@ -313,7 +356,7 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
 
   it('releases a note held on a tab when another is chosen and the panel goes: the hidden tab is still there', () => {
     const { sent } = play(face);
-    const pad = one<HTMLButtonElement>('button[aria-label="A ENTER"]');
+    const pad = one<HTMLButtonElement>('[aria-label="A"] button[aria-label="ENTER"]');
     key(pad, 'Enter');
     all('[role=tab]')[1]!.click();
     flushSync();
@@ -326,32 +369,6 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
   });
 });
 
-describe('Keys, on its own', () => {
-  it('says what is struck and released, holds a key two fingers are on until the last lifts, and shows notes sounding elsewhere', () => {
-    const heard: (string | number)[][] = [];
-    const props = $state({
-      low: 60,
-      high: 72,
-      lit: new Set([64]),
-      onstrike: (n: number, v: number) => void heard.push(['on', n, v]),
-      onunstrike: (n: number) => void heard.push(['off', n]),
-    });
-    mounted.push(mount(Keys, { target: document.body, props }));
-    flushSync();
-    expect(all('.key[aria-pressed=true]').map((k) => k.getAttribute('aria-label'))).toEqual(['E4']);
-    const c = one('button[aria-label="C4"]');
-    key(c, 'Enter');
-    key(c, ' ');
-    key(c, 'Enter', 'keyup');
-    expect(heard).toEqual([
-      ['on', 60, 100],
-      ['on', 60, 100],
-    ]);
-    key(c, ' ', 'keyup');
-    expect(heard.at(-1)).toEqual(['off', 60]);
-  });
-});
-
 describe('@yggi/webmidi/ui/panels', () => {
   it('is an export of the package, its source and its declarations both there; the view and the keyboard carry the palette', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { exports: Record<string, Record<string, string>> };
@@ -360,7 +377,6 @@ describe('@yggi/webmidi/ui/panels', () => {
     expect(existsSync(entry.default!) && existsSync(entry.types!)).toBe(true);
     const palette = (name: string) => /\/\* palette:[\s\S]*?\/\* end palette \*\//.exec(readFileSync(`src/ui/${name}.svelte`, 'utf8'))?.[0].replace(/\.wm-[a-z]+/g, '.root');
     expect(palette('panels/PanelView')).toBe(palette('PatchMatrix'));
-    expect(palette('panels/Keys')).toBe(palette('PatchMatrix'));
   });
 });
 
@@ -905,19 +921,19 @@ describe('PanelEditor', () => {
       [
         'pads',
         () => {
-          const el = one('button[aria-label="P C2"]');
+          const el = one('[aria-label="P"] button[aria-label="36"]');
           pointer(el, 'pointerdown');
           pointer(el, 'pointerup');
         },
         () => {
-          const el = one('button[aria-label="P C2"]');
+          const el = one('[aria-label="P"] button[aria-label="36"]');
           for (const k of ['Enter', ' ']) (key(el, k), key(el, k, 'keyup'));
         },
       ],
       [
         'keys',
         () => {
-          const el = boxed(one('.wm-keys'), 70, 100);
+          const el = keysBoxed(70, 100);
           pointer(el, 'pointerdown', 5, 100);
           pointer(el, 'pointermove', 15, 100);
           pointer(el, 'pointerup', 15, 100);
@@ -949,7 +965,7 @@ describe('PanelEditor', () => {
       const sent: number[][] = [];
       edit(EVERY, (data) => void sent.push(data));
       press(button('Try'));
-      const keys = boxed(one('.wm-keys'), 70, 100);
+      const keys = keysBoxed(70, 100);
       pointer(keys, 'pointerdown', 5, 100);
       expect(sent).toEqual([[0x90, 48, 127]]);
       const fader = boxed(slider('F'), 40, 200);
