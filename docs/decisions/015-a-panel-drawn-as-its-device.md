@@ -1,6 +1,6 @@
 # 015 · A panel drawn as its device: a control's size and tint, pads' rows and labels, a group's tabs and face, the corners a token
 
-**Date:** 2026-12-05 · **Status:** proposed (the owner asked on 2026-12-05 to "improve the webmidi layout capabilities, so we can show an accurate representation of the device") · Issues: [#95](https://github.com/yggi/webmidi/issues/95) · Builds on [005](005-control-panels.md)
+**Date:** 2026-12-05 · **Status:** proposed (the owner asked on 2026-12-05 to "improve the webmidi layout capabilities, so we can show an accurate representation of the device") · Issues: [#95](https://github.com/yggi/webmidi/issues/95) · Builds on [005](005-control-panels.md) · Amended by [018](018-the-ui-drawn-by-cell-ui.md): `--wm-*` is cell-ui's `--cell-ui-*`
 
 ## Context
 

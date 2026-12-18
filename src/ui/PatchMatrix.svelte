@@ -757,32 +757,19 @@
 {/if}
 
 <style>
-  /* palette: the same in every component (ui.svelte.test.ts); a frontend sets --wm-* to its own tokens */
+  /* palette: the same in every component (ui.svelte.test.ts); cell-ui's ui tokens, which a frontend maps (or takes
+     the defaults of @yggi/cell-ui/ui/controls.css, imported once) */
   .wm-matrix {
-    --_text: var(--wm-text, #1c2029);
-    --_muted: var(--wm-muted, #5a6172);
-    --_faint: var(--wm-faint, #8b91a0);
-    --_off: var(--wm-off, #b8bdc8);
-    --_line: var(--wm-line, #c9ced8);
-    --_panel: var(--wm-panel, #f8f9fb);
-    --_panel-2: var(--wm-panel-2, #e2e5eb);
-    --_accent: var(--wm-accent, #2f62d8);
-    --_live: var(--wm-live, #1f9d55);
-    --_warn: var(--wm-warn, #c47a12);
-  }
-  @media (prefers-color-scheme: dark) {
-    .wm-matrix {
-      --_text: var(--wm-text, #e9ebf0);
-      --_muted: var(--wm-muted, #a2a8b6);
-      --_faint: var(--wm-faint, #6c7282);
-      --_off: var(--wm-off, #4a505e);
-      --_line: var(--wm-line, #343945);
-      --_panel: var(--wm-panel, #1d2027);
-      --_panel-2: var(--wm-panel-2, #262a33);
-      --_accent: var(--wm-accent, #7aa2ff);
-      --_live: var(--wm-live, #3fd17f);
-      --_warn: var(--wm-warn, #f0a63a);
-    }
+    --_text: var(--cell-ui-text);
+    --_muted: var(--cell-ui-soft);
+    --_faint: var(--cell-ui-faint);
+    --_off: var(--cell-ui-line-strong);
+    --_line: var(--cell-ui-line);
+    --_panel: var(--cell-ui-panel);
+    --_panel-2: var(--cell-ui-raise);
+    --_accent: var(--cell-ui-accent);
+    --_live: var(--cell-ui-ok);
+    --_warn: var(--cell-ui-look);
   }
   /* end palette */
   .wm-matrix {
@@ -791,7 +778,7 @@
     display: grid;
     gap: 10px;
     min-width: 0;
-    font: 14px/1.4 var(--wm-font, system-ui, sans-serif);
+    font: 14px/1.4 var(--cell-ui-sans);
     color: var(--_text);
   }
   /* the devices plugged in that the setup has no output for: a chip each, which adds it */
@@ -804,7 +791,7 @@
   .tray-label {
     margin-right: 4px;
     color: var(--_muted);
-    font: 600 11px/1 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    font: 600 11px/1 var(--cell-ui-sans);
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
@@ -818,7 +805,7 @@
     border-radius: 999px;
     background: transparent;
     color: var(--_text);
-    font: 600 13px/1 var(--wm-font, system-ui, sans-serif);
+    font: 600 13px/1 var(--cell-ui-sans);
     cursor: pointer;
     transition:
       border-color 0.12s,
@@ -879,7 +866,7 @@
     border-radius: 8px;
     background: transparent;
     color: var(--_text);
-    font: 13px/1 var(--wm-font, system-ui, sans-serif);
+    font: 13px/1 var(--cell-ui-sans);
   }
   .x.row-x {
     position: static;
@@ -961,7 +948,7 @@
     border-radius: 50%;
     background: transparent;
     color: var(--_faint);
-    font: 500 17px/1 var(--wm-font, system-ui, sans-serif);
+    font: 500 17px/1 var(--cell-ui-sans);
     cursor: pointer;
   }
   .x:hover {
@@ -988,7 +975,7 @@
     border-radius: 6px;
     background: var(--_panel);
     color: var(--_text);
-    font: 600 13px var(--wm-font, system-ui, sans-serif);
+    font: 600 13px var(--cell-ui-sans);
     cursor: pointer;
   }
   .ask .danger {
@@ -1024,7 +1011,7 @@
   }
   .slot {
     color: var(--_muted);
-    font: 700 10.5px/1 var(--wm-font-num, ui-monospace, monospace);
+    font: 700 10.5px/1 var(--cell-ui-mono);
     letter-spacing: 0.06em;
   }
   .name {
@@ -1076,7 +1063,7 @@
     min-width: 0;
     padding: 5px 12px 5px 6px;
     /* the names stay as the matrix scrolls sideways, over the ground the frontend draws it on */
-    background: linear-gradient(var(--_row, transparent), var(--_row, transparent)), var(--wm-surface, var(--_panel));
+    background: linear-gradient(var(--_row, transparent), var(--_row, transparent)), var(--_panel);
     text-align: left;
   }
   /* a name wraps within at most 36 % of the matrix (96 px at least), its tags (IN, Plays, a seat's part) on a line under it */
@@ -1114,7 +1101,7 @@
     }
   }
   .label {
-    font: 600 14.5px var(--wm-font-num, ui-monospace, monospace);
+    font: 600 14.5px var(--cell-ui-mono);
   }
   .sub {
     font-size: 12px;
@@ -1125,7 +1112,7 @@
     border-radius: 4px;
     background: color-mix(in oklab, var(--_live) 15%, transparent);
     color: var(--_live);
-    font: 700 10px/1 var(--wm-font-num, ui-monospace, monospace);
+    font: 700 10px/1 var(--cell-ui-mono);
     letter-spacing: 0.06em;
     flex: none;
     white-space: nowrap;
@@ -1195,9 +1182,9 @@
     height: 26px;
     padding: 0 8px;
     border-radius: 999px;
-    background: oklch(var(--wm-chip-l, 0.72) var(--wm-chip-c, 0.13) var(--h));
-    color: var(--wm-chip-ink, #10131a);
-    font: 700 13.5px var(--wm-font-num, ui-monospace, monospace);
+    background: oklch(0.72 0.13 var(--h));
+    color: #10131a;
+    font: 700 13.5px var(--cell-ui-mono);
     transition: transform 0.12s;
   }
   button.jack:hover .chip {
@@ -1236,7 +1223,7 @@
     border-radius: 6px;
     background: color-mix(in oklab, var(--_live) 8%, transparent);
     color: var(--_live);
-    font: 600 11.5px/1 var(--wm-font, system-ui, sans-serif);
+    font: 600 11.5px/1 var(--cell-ui-sans);
     cursor: pointer;
   }
   .plays.off {
@@ -1257,7 +1244,7 @@
     border-radius: 6px;
     background: transparent;
     color: var(--_muted);
-    font: 600 13px var(--wm-font, system-ui, sans-serif);
+    font: 600 13px var(--cell-ui-sans);
     cursor: pointer;
   }
   .more:hover {

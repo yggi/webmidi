@@ -747,32 +747,19 @@
 </div>
 
 <style>
-  /* palette: the same in every component (ui.svelte.test.ts); a frontend sets --wm-* to its own tokens */
+  /* palette: the same in every component (ui.svelte.test.ts); cell-ui's ui tokens, which a frontend maps (or takes
+     the defaults of @yggi/cell-ui/ui/controls.css, imported once) */
   .wm-editor {
-    --_text: var(--wm-text, #1c2029);
-    --_muted: var(--wm-muted, #5a6172);
-    --_faint: var(--wm-faint, #8b91a0);
-    --_off: var(--wm-off, #b8bdc8);
-    --_line: var(--wm-line, #c9ced8);
-    --_panel: var(--wm-panel, #f8f9fb);
-    --_panel-2: var(--wm-panel-2, #e2e5eb);
-    --_accent: var(--wm-accent, #2f62d8);
-    --_live: var(--wm-live, #1f9d55);
-    --_warn: var(--wm-warn, #c47a12);
-  }
-  @media (prefers-color-scheme: dark) {
-    .wm-editor {
-      --_text: var(--wm-text, #e9ebf0);
-      --_muted: var(--wm-muted, #a2a8b6);
-      --_faint: var(--wm-faint, #6c7282);
-      --_off: var(--wm-off, #4a505e);
-      --_line: var(--wm-line, #343945);
-      --_panel: var(--wm-panel, #1d2027);
-      --_panel-2: var(--wm-panel-2, #262a33);
-      --_accent: var(--wm-accent, #7aa2ff);
-      --_live: var(--wm-live, #3fd17f);
-      --_warn: var(--wm-warn, #f0a63a);
-    }
+    --_text: var(--cell-ui-text);
+    --_muted: var(--cell-ui-soft);
+    --_faint: var(--cell-ui-faint);
+    --_off: var(--cell-ui-line-strong);
+    --_line: var(--cell-ui-line);
+    --_panel: var(--cell-ui-panel);
+    --_panel-2: var(--cell-ui-raise);
+    --_accent: var(--cell-ui-accent);
+    --_live: var(--cell-ui-ok);
+    --_warn: var(--cell-ui-look);
   }
   /* end palette */
   .wm-editor {
@@ -782,7 +769,7 @@
     gap: 14px;
     align-items: start;
     min-width: 0;
-    font: 14px/1.4 var(--wm-font, system-ui, sans-serif);
+    font: 14px/1.4 var(--cell-ui-sans);
     color: var(--_text);
     container-type: inline-size;
   }
@@ -879,7 +866,7 @@
   .eyebrow {
     margin: 0;
     color: var(--_muted);
-    font: 600 11px/1 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    font: 600 11px/1 var(--cell-ui-sans);
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
@@ -973,7 +960,7 @@
     font: inherit;
   }
   input.mono {
-    font: 500 13px var(--wm-font-num, ui-monospace, monospace);
+    font: 500 13px var(--cell-ui-mono);
   }
   input.short {
     width: 50px;

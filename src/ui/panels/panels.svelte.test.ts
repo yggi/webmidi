@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // The panel's play view and its widgets mounted in a DOM (jsdom): what a touch sends, what a message received moves.
 import { existsSync, readFileSync } from 'node:fs';
+import { stepValue } from '@yggi/cell-ui/ui';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detachProblem, EXAMPLE_MIXER, EXAMPLE_PLAY, instantiate, renameParamProblem, renameTemplateProblem, templateProblem, type Panel } from '../../core/panels/index';
-import { drag, stepKey } from './drag';
 import Keys from './Keys.svelte';
 import PanelEditor from './PanelEditor.svelte';
 import PanelView from './PanelView.svelte';
@@ -70,7 +70,7 @@ describe('PanelView: the mixer', () => {
     ]);
     expect(all('[role=switch]')[0]!.getAttribute('aria-checked')).toBe('true');
     expect(slider('Main').getAttribute('aria-valuetext')).toBe('127');
-    expect([stepKey('PageDown', 0.5), stepKey('Home', 0.5), stepKey('a', 0.5)]).toEqual([0.5 - 16 / 127, 0, null]);
+    expect([stepValue('PageDown', 0.5), stepValue('Home', 0.5), stepValue('a', 0.5)]).toEqual([0.5 - 16 / 127, 0, undefined]);
   });
 
   it('a fader goes where it is pressed and follows the pointer; a knob turns up as it is dragged up, and rests on a double press', () => {
@@ -323,23 +323,6 @@ describe('PanelView: a panel drawn as its device (webmidi#95)', () => {
       [0x90, 38, 100],
       [0x80, 38, 0],
     ]);
-  });
-});
-
-describe('drag', () => {
-  it('follows its own pointer until it lifts, is cancelled or is lost, once, and no other', () => {
-    const el = document.body.appendChild(document.createElement('div'));
-    const seen: string[] = [];
-    const event = (type: string, pointerId: number) => Object.assign(new Event(type, { bubbles: true }), { pointerId });
-    el.addEventListener('pointerdown', (e) => drag(e as PointerEvent, { move: () => seen.push('move'), end: () => seen.push('end') }), { once: true });
-    el.dispatchEvent(event('pointerdown', 7));
-    el.dispatchEvent(event('pointermove', 7));
-    el.dispatchEvent(event('pointermove', 8));
-    el.dispatchEvent(event('pointerup', 8));
-    el.dispatchEvent(event('lostpointercapture', 7));
-    el.dispatchEvent(event('pointerup', 7));
-    el.dispatchEvent(event('pointermove', 7));
-    expect(seen).toEqual(['move', 'end']);
   });
 });
 

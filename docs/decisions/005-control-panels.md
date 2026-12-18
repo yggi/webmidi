@@ -1,6 +1,6 @@
 # 005 · Control panels: a panel is data and a virtual device, its strips instances of one definition, its formulas a total language
 
-**Date:** 2026-11-15 · **Status:** accepted (the owner's rulings of 2026-11-14 and 2026-11-15, on the proposal: [yggi/webmidi#57](https://github.com/yggi/webmidi/pull/57)) · Builds on [002](002-setups-device-profiles-and-inputs-as-rows.md) and [004](004-the-built-in-as-an-output.md)
+**Date:** 2026-11-15 · **Status:** accepted (the owner's rulings of 2026-11-14 and 2026-11-15, on the proposal: [yggi/webmidi#57](https://github.com/yggi/webmidi/pull/57)) · Builds on [002](002-setups-device-profiles-and-inputs-as-rows.md) and [004](004-the-built-in-as-an-output.md) · Amended by [018](018-the-ui-drawn-by-cell-ui.md): its knob, fader, XY pad, button and switch are cell-ui's
 
 ## Context
 

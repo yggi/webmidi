@@ -15,12 +15,9 @@
   import { PanelRuntime, type ControlInstance, type InstanceNode } from '../../core/panels/index';
   import { repeatValueOf, samePath, type Cell, type NodePath, type Panel } from '../../core/panels/index';
   import { isBlackKey } from '../../core/keyboard';
-  import Fader from './Fader.svelte';
+  import { Fader, Knob, Toggle, XYPad } from '@yggi/cell-ui/ui';
   import Keys from './Keys.svelte';
-  import Knob from './Knob.svelte';
   import Pads from './Pads.svelte';
-  import Toggle from './Toggle.svelte';
-  import XYPad from './XYPad.svelte';
 
   interface Props {
     /** The panel to play, with a runtime of the view's own; or `runtime`. */
@@ -155,6 +152,7 @@
     <div class="widget" inert={!!onselect || idle(c)}>
       {#if c.type === 'knob'}
         <Knob
+          tint={c.tint}
           value={v.x}
           label={name}
           readout={readout(c, v.x)}
@@ -165,6 +163,7 @@
         />
       {:else if c.type === 'fader'}
         <Fader
+          tint={c.tint}
           value={v.x}
           label={name}
           readout={readout(c, v.x)}
@@ -173,9 +172,17 @@
           onlift={() => runtime.lift(c.key)}
         />
       {:else if c.type === 'xy'}
-        <XYPad x={v.x} y={v.y} label={name} onpress={() => runtime.press(c.key)} onmove={(to) => send(runtime.move(c.key, to))} onlift={() => runtime.lift(c.key)} />
+        <XYPad tint={c.tint} x={v.x} y={v.y} label={name} onpress={() => runtime.press(c.key)} onmove={(to) => send(runtime.move(c.key, to))} onlift={() => runtime.lift(c.key)} />
       {:else if c.type === 'button' || c.type === 'switch'}
-        <Toggle on={v.x > 0} label={name} kind={c.type} onpress={() => runtime.press(c.key)} onmove={(x) => send(runtime.move(c.key, { x }))} onlift={() => runtime.lift(c.key)} />
+        <Toggle
+          tint={c.tint}
+          on={v.x > 0}
+          label={name}
+          kind={c.type}
+          onpress={() => runtime.press(c.key)}
+          onmove={(x) => send(runtime.move(c.key, { x }))}
+          onlift={() => runtime.lift(c.key)}
+        />
       {:else if c.type === 'keyboard'}
         <Keys
           low={c.notes[0] ?? 48}
@@ -271,43 +278,30 @@
 </div>
 
 <style>
-  /* palette: the same in every component (ui.svelte.test.ts); a frontend sets --wm-* to its own tokens */
+  /* palette: the same in every component (ui.svelte.test.ts); cell-ui's ui tokens, which a frontend maps (or takes
+     the defaults of @yggi/cell-ui/ui/controls.css, imported once) */
   .wm-panel {
-    --_text: var(--wm-text, #1c2029);
-    --_muted: var(--wm-muted, #5a6172);
-    --_faint: var(--wm-faint, #8b91a0);
-    --_off: var(--wm-off, #b8bdc8);
-    --_line: var(--wm-line, #c9ced8);
-    --_panel: var(--wm-panel, #f8f9fb);
-    --_panel-2: var(--wm-panel-2, #e2e5eb);
-    --_accent: var(--wm-accent, #2f62d8);
-    --_live: var(--wm-live, #1f9d55);
-    --_warn: var(--wm-warn, #c47a12);
-  }
-  @media (prefers-color-scheme: dark) {
-    .wm-panel {
-      --_text: var(--wm-text, #e9ebf0);
-      --_muted: var(--wm-muted, #a2a8b6);
-      --_faint: var(--wm-faint, #6c7282);
-      --_off: var(--wm-off, #4a505e);
-      --_line: var(--wm-line, #343945);
-      --_panel: var(--wm-panel, #1d2027);
-      --_panel-2: var(--wm-panel-2, #262a33);
-      --_accent: var(--wm-accent, #7aa2ff);
-      --_live: var(--wm-live, #3fd17f);
-      --_warn: var(--wm-warn, #f0a63a);
-    }
+    --_text: var(--cell-ui-text);
+    --_muted: var(--cell-ui-soft);
+    --_faint: var(--cell-ui-faint);
+    --_off: var(--cell-ui-line-strong);
+    --_line: var(--cell-ui-line);
+    --_panel: var(--cell-ui-panel);
+    --_panel-2: var(--cell-ui-raise);
+    --_accent: var(--cell-ui-accent);
+    --_live: var(--cell-ui-ok);
+    --_warn: var(--cell-ui-look);
   }
   /* end palette */
   .wm-panel {
     /* the panel's unit, and each control's: its own size times it */
-    --_base: var(--wm-panel-unit, 52px);
+    --_base: var(--cell-ui-unit, 52px);
     --_unit: var(--_base);
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-width: 0;
-    font: 14px/1.4 var(--wm-font, system-ui, sans-serif);
+    font: 14px/1.4 var(--cell-ui-sans);
     color: var(--_text);
   }
   /* shown over everything: the browser's full screen, or the whole window */
@@ -318,16 +312,16 @@
     height: 100%;
     padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px))
       max(14px, env(safe-area-inset-left, 0px));
-    background: var(--wm-surface, var(--_panel));
+    background: var(--_panel);
     /* the controls take their size from the screen's height: smaller on a phone on its side, larger on a wall */
     --_base: clamp(34px, 9.5vh, 68px);
     --_unit: var(--_base);
-    --_fader: 64px;
+    --cell-ui-fader: 64px;
   }
   .wm-panel.filling {
     position: fixed;
     inset: 0;
-    z-index: var(--wm-z-dialog, 1000);
+    z-index: 1000;
   }
   header {
     display: flex;
@@ -337,7 +331,7 @@
   }
   .title {
     overflow: hidden;
-    font: 700 15px/1.2 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    font: 700 15px/1.2 var(--cell-ui-sans);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -346,10 +340,10 @@
     min-height: 32px;
     padding: 0 12px;
     border: 1px solid var(--_line);
-    border-radius: calc(6px * var(--wm-radius, 1));
+    border-radius: calc(var(--cell-ui-radius) * 1.5);
     background: var(--_panel);
     color: var(--_text);
-    font: 600 13px var(--wm-font, system-ui, sans-serif);
+    font: 600 13px var(--cell-ui-sans);
     cursor: pointer;
   }
   .fs:hover {
@@ -370,7 +364,7 @@
     margin: 6px 0 0;
     padding-left: 18px;
     color: var(--_muted);
-    font: 12px/1.5 var(--wm-font-num, ui-monospace, monospace);
+    font: 12px/1.5 var(--cell-ui-mono);
   }
   /* children side by side (a row), one under another (a strip), or on a grid */
   .cells {
@@ -409,7 +403,7 @@
     gap: 8px;
     padding: 10px;
     border: 1px solid color-mix(in oklab, var(--_line) 70%, transparent);
-    border-radius: calc(12px * var(--wm-radius, 1));
+    border-radius: calc(var(--cell-ui-radius) * 3);
     background: color-mix(in oklab, var(--_panel-2) 55%, var(--_panel));
   }
   /* a group with a face of its own: the device's colour, mixed into the panel's so its text still reads */
@@ -458,10 +452,10 @@
     min-height: 32px;
     padding: 0 10px;
     border: 1px solid var(--_line);
-    border-radius: calc(6px * var(--wm-radius, 1));
+    border-radius: calc(var(--cell-ui-radius) * 1.5);
     background: var(--_panel);
     color: var(--_muted);
-    font: 700 12px/1 var(--wm-font-num, ui-monospace, monospace);
+    font: 700 12px/1 var(--cell-ui-mono);
     letter-spacing: 0.04em;
     cursor: pointer;
   }
@@ -506,7 +500,7 @@
   h4 {
     margin: 0;
     color: var(--_muted);
-    font: 700 11px/1 var(--wm-font-num, ui-monospace, monospace);
+    font: 700 11px/1 var(--cell-ui-mono);
     letter-spacing: 0.06em;
     text-align: center;
   }
@@ -515,6 +509,8 @@
     opacity: 0.5;
   }
   .ctl {
+    /* cell-ui's controls take their size from the unit, the control's own */
+    --cell-ui-unit: var(--_unit);
     display: flex;
     flex: none;
     flex-direction: column;
@@ -531,9 +527,16 @@
   }
   /* a keyboard is as wide as its white keys, each half a unit, and no wider than its place */
   .ctl.keyboard {
-    width: calc(var(--wm-key-width, var(--_unit) * 0.5) * var(--whites));
+    --_key: calc(var(--_unit) * 0.5);
+    width: calc(var(--_key) * var(--whites));
     max-width: 100%;
     align-self: end;
+  }
+  /* a white key is a finger wide on a touch screen, whatever the unit */
+  @media (pointer: coarse) {
+    .ctl.keyboard {
+      --_key: max(calc(var(--_unit) * 0.5), 44px);
+    }
   }
   /* in a strip, one under another, it stands in the middle as the rest do, not at the strip's end */
   .cells.strip > .ctl.keyboard {
@@ -551,7 +554,7 @@
     position: relative;
     min-height: 28px;
     padding: 3px;
-    border-radius: calc(8px * var(--wm-radius, 1));
+    border-radius: calc(var(--cell-ui-radius) * 2);
     outline: 1px dashed transparent;
     outline-offset: 1px;
   }
@@ -581,7 +584,7 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: calc(8px * var(--wm-radius, 1));
+    border-radius: calc(var(--cell-ui-radius) * 2);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -590,7 +593,7 @@
     max-width: 100%;
     overflow: hidden;
     color: var(--_muted);
-    font: 600 10.5px/1.1 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    font: 600 10.5px/1.1 var(--cell-ui-sans);
     letter-spacing: 0.08em;
     text-overflow: ellipsis;
     text-transform: uppercase;
@@ -609,21 +612,21 @@
     text-align: center;
     pointer-events: none;
     color: var(--_muted);
-    font: 600 8px/1.15 var(--wm-font-label, var(--wm-font, system-ui, sans-serif));
+    font: 600 8px/1.15 var(--cell-ui-sans);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     padding: 0 3px;
   }
   .name.text {
     color: var(--_text);
-    font: 600 14px/1.3 var(--wm-font, system-ui, sans-serif);
+    font: 600 14px/1.3 var(--cell-ui-sans);
     letter-spacing: 0;
     text-transform: none;
     white-space: normal;
   }
   .num {
     color: var(--_faint);
-    font: 500 10.5px/1 var(--wm-font-num, ui-monospace, monospace);
+    font: 500 10.5px/1 var(--cell-ui-mono);
     font-variant-numeric: tabular-nums;
   }
 </style>

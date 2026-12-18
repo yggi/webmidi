@@ -18,7 +18,7 @@ Module by module: [architecture.md](architecture.md).
 - `src/core/` (`@yggi/webmidi/core`, pure): messages (`surfaces.ts` a player's, `messages.ts` the wire), named controls (`named.ts`), keyboard, drum maps, ports (`port.ts`, `routing.ts`), the clock offset, bends and MPE, notes out (`out.ts`), clock out, the link (`link.ts`), the patchbay's book (`setups.ts` and neighbours), bridges, SysEx
 - `src/core/panels/` (`@yggi/webmidi/panels`, pure): control panels kept, instantiated, played (`PanelRuntime`)
 - `src/web/` (`@yggi/webmidi/web`): Web MIDI access, ports, a SysEx transport, the book in `localStorage`, the link probed
-- `src/ui/` (`@yggi/webmidi/ui`): the patchbay's Svelte components, presentational, coloured by `--wm-*`; `src/ui/panels/` a panel to play
+- `src/ui/` (`@yggi/webmidi/ui`): the patchbay's Svelte components, presentational, drawn by cell-ui's ui tokens and controls (decision 018); `src/ui/panels/` a panel to play
 - `src/testing/` (tests only): the fakes; `site/`: the standalone patchbay page (`npm run site`), not in the package
 
 ## Gates
@@ -46,3 +46,4 @@ One line each; the record has the rationale. → [decisions/](decisions/README.m
 - 015 · A panel drawn as its device: sizes, tints, pads' layout, tabs; nothing on the wire changes (proposed) · → decisions/015-a-panel-drawn-as-its-device.md
 - 016 · Named controls: a binding's address with a name, an index, a learner, any message in words (proposed) · → decisions/016-named-controls.md
 - 017 · Named controls in a setup: optional, a device's own, in its profile and a setup's file · → decisions/017-named-controls-in-a-setup.md
+- 018 · The ui drawn by cell-ui: an optional peer, its knob, fader, XY pad, button and switch, its `--cell-ui-*` tokens; `--wm-*` dropped · → decisions/018-the-ui-drawn-by-cell-ui.md
